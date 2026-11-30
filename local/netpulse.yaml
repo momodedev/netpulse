@@ -1,0 +1,61 @@
+server:
+  listen: "127.0.0.1:8080"
+  request_timeout: 45s
+  shutdown_timeout: 10s
+
+storage:
+  path: '.\local\netpulse.db'
+  retention: 7d
+  cleanup_interval: 1h
+  busy_timeout: 5s
+
+probes:
+  rtt:
+    interval: 5s
+    timeout: 2s
+    samples_per_run: 1
+    loss_window: 5m
+    targets:
+      - {id: "corp-edge", host: "www.microsoft.com", port: 443, protocol: "tcp", corporate: true}
+      - {id: "dns-path", host: "1.1.1.1", protocol: "icmp", optional: true}
+  dns:
+    interval: 15s
+    timeout: 3s
+    names: ["www.microsoft.com"]
+  adapter:
+    interval: 10s
+  throughput:
+    enabled: false
+    interval: 15m
+    download_url: ""
+    upload_url: ""
+    max_bytes: 25000000
+    timeout: 30s
+
+analysis:
+  default_window: 1h
+  allowed_windows: [15m, 1h, 24h]
+  mode: "hybrid"                # rules | hybrid
+  thresholds:
+    degraded_rtt_p95_ms: 80
+    unstable_rtt_p95_ms: 150
+    degraded_jitter_ms: 20
+    unstable_jitter_ms: 40
+    degraded_loss_ratio: 0.01
+    unstable_loss_ratio: 0.03
+    degraded_dns_p95_ms: 250
+  llm:
+    endpoint: "https://ai-alexawang5349ai328700000575.services.ai.azure.com/openai/v1/responses"
+    model: "gpt-6.1-sol"
+    auth_mode: "entra_id"
+    entra_scope: "https://ai.azure.com/.default"
+    entra_tenant_id: "16b3c013-d300-468d-ac64-7eda0820b6d3"
+    api_style: "auto"
+    api_key_env: "NETPULSE_LLM_API_KEY"
+    timeout: 30s
+    send_network_names: false
+
+privacy:
+  persist_ssid: false
+  persist_bssid: false
+  stable_hash_network_names: true

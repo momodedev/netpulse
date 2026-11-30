@@ -1,0 +1,329 @@
+{
+  "uid": "netpulse-win-overview",
+  "title": "NetPulse for Windows 11 Enterprise",
+  "description": "Local network quality, Wi-Fi/adapter state, DNS/VPN path diagnostics, and service health.",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "degraded_rtt_p95_ms",
+        "type": "constant",
+        "query": "80",
+        "current": { "value": "80", "text": "80" },
+        "hide": 2
+      },
+      {
+        "name": "unstable_rtt_p95_ms",
+        "type": "constant",
+        "query": "150",
+        "current": { "value": "150", "text": "150" },
+        "hide": 2
+      },
+      {
+        "name": "degraded_jitter_ms",
+        "type": "constant",
+        "query": "20",
+        "current": { "value": "20", "text": "20" },
+        "hide": 2
+      },
+      {
+        "name": "degraded_loss_ratio",
+        "type": "constant",
+        "query": "0.01",
+        "current": { "value": "0.01", "text": "0.01" },
+        "hide": 2
+      },
+      {
+        "name": "degraded_dns_p95_ms",
+        "type": "constant",
+        "query": "250",
+        "current": { "value": "250", "text": "250" },
+        "hide": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "1. Status Overview",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "RTT p95 (s)",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(histogram_quantile(0.95, sum by (le,target) (rate(netpulse_rtt_seconds_bucket[$__rate_interval]))))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.08 },
+              { "color": "red", "value": 0.15 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Jitter (s)",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "targets": [
+        { "refId": "A", "expr": "max(netpulse_jitter_seconds)" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.02 },
+              { "color": "red", "value": 0.04 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Packet Loss Ratio",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "targets": [
+        { "refId": "A", "expr": "max(netpulse_packet_loss_ratio)" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.01 },
+              { "color": "red", "value": 0.03 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "DNS p95 (s)",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le,resolver) (rate(netpulse_dns_lookup_seconds_bucket[$__rate_interval])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.25 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Throughput (Mbps)",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "targets": [
+        { "refId": "A", "expr": "netpulse_throughput_mbps", "legendFormat": "{{direction}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Mbps" } }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "VPN & Active Media",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "targets": [
+        { "refId": "A", "expr": "netpulse_vpn_connected", "legendFormat": "vpn" },
+        { "refId": "B", "expr": "netpulse_interface_up", "legendFormat": "{{media}}" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "2. Latency, Jitter, and Packet Loss Quality",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "RTT Percentiles (p50 / p95 / p99) by Target",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{target}} p50",
+          "expr": "histogram_quantile(0.50, sum by (le,target) (rate(netpulse_rtt_seconds_bucket[$__rate_interval])))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "{{target}} p95",
+          "expr": "histogram_quantile(0.95, sum by (le,target) (rate(netpulse_rtt_seconds_bucket[$__rate_interval])))"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "{{target}} p99",
+          "expr": "histogram_quantile(0.99, sum by (le,target) (rate(netpulse_rtt_seconds_bucket[$__rate_interval])))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Jitter & Packet Loss per Target",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{target}} jitter", "expr": "netpulse_jitter_seconds" },
+        { "refId": "B", "legendFormat": "{{target}} loss", "expr": "netpulse_packet_loss_ratio" }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "3. DNS, Throughput, and Adapter / Wi-Fi Path",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "collapsed": false
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "DNS Latency & Failure Rate",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 15 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{resolver}} p95",
+          "expr": "histogram_quantile(0.95, sum by (le,resolver) (rate(netpulse_dns_lookup_seconds_bucket[$__rate_interval])))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "{{resolver}} {{result}}/s",
+          "expr": "sum by (resolver,result) (rate(netpulse_dns_attempts_total{result!=\"success\"}[$__rate_interval]))"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Negotiated Link Speed (bps) & Controlled Throughput",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 15 },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{interface}} {{direction}} ({{media}})", "expr": "netpulse_link_speed_bps" },
+        { "refId": "B", "legendFormat": "throughput {{direction}}", "expr": "netpulse_throughput_mbps" }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Wi-Fi Signal Quality & Interface Up State",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 15 },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{interface}} signal", "expr": "netpulse_wifi_signal_quality_ratio" },
+        { "refId": "B", "legendFormat": "{{interface}} {{media}} up", "expr": "netpulse_interface_up" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } }
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "4. Operations & Service Health",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 },
+      "collapsed": false
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Probe Staleness (seconds since last success)",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 24 },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{probe}}", "expr": "time() - netpulse_probe_last_success_timestamp_seconds" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Dropped Observations & Store Write Failures",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 24 },
+      "targets": [
+        { "refId": "A", "legendFormat": "dropped ({{reason}})", "expr": "rate(netpulse_observations_dropped_total[$__rate_interval])" },
+        { "refId": "B", "legendFormat": "store write errors", "expr": "rate(netpulse_store_write_errors_total[$__rate_interval])" }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Scrape Health & Build Info",
+      "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 24 },
+      "targets": [
+        { "refId": "A", "legendFormat": "scrape up", "expr": "up{job=\"netpulse\"}" },
+        { "refId": "B", "legendFormat": "{{version}} ({{commit}})", "expr": "netpulse_build_info" }
+      ]
+    },
+    {
+      "id": 40,
+      "type": "row",
+      "title": "5. Timeline & Diagnosis Summaries (Optional API Integration)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 31 },
+      "collapsed": false
+    },
+    {
+      "id": 41,
+      "type": "text",
+      "title": "Events & Diagnoses API Integration",
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 32 },
+      "options": {
+        "mode": "markdown",
+        "content": "Prometheus is not a log or event store. To display adapter/VPN/network transitions and diagnosis summaries on this dashboard, configure a Grafana JSON/Infinity data source or annotation hook targeting the local NetPulse loopback API:\n\n- **Timeline events:** `GET http://127.0.0.1:8080/api/v1/events?window=1h`\n- **Diagnosis history:** `GET http://127.0.0.1:8080/api/v1/diagnoses?limit=20`\n- **Deterministic summary:** `GET http://127.0.0.1:8080/api/v1/summary?window=1h`"
+      }
+    }
+  ]
+}

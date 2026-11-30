@@ -1,0 +1,31 @@
+{
+  "name": "healthy",
+  "window_seconds": 900,
+  "expected_status": "healthy",
+  "expected_cause": "healthy",
+  "expected_findings": [],
+  "rtt_targets": [
+    {
+      "id": "corp-edge",
+      "protocol": "tcp",
+      "corporate": true,
+      "interval_seconds": 5,
+      "count": 180,
+      "rtt_ms_pattern": [18, 20, 19, 21, 22, 19],
+      "failure_every": 0
+    }
+  ],
+  "dns": {
+    "resolver_id": "system",
+    "interval_seconds": 15,
+    "count": 60,
+    "latency_ms_pattern": [14, 16, 15, 18],
+    "failure_every": 0
+  },
+  "adapters": [
+    {"offset_seconds": 0, "media": "wifi", "operational": true, "rx_bps": 866000000, "tx_bps": 866000000, "signal_quality": 85, "vpn_state": "connected"},
+    {"offset_seconds": 450, "media": "wifi", "operational": true, "rx_bps": 866000000, "tx_bps": 866000000, "signal_quality": 84, "vpn_state": "connected"},
+    {"offset_seconds": 890, "media": "wifi", "operational": true, "rx_bps": 866000000, "tx_bps": 866000000, "signal_quality": 86, "vpn_state": "connected"}
+  ],
+  "events": []
+}

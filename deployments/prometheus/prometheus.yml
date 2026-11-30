@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "netpulse"
+    metrics_path: "/metrics"
+    scheme: "http"
+    static_configs:
+      - targets: ["127.0.0.1:8080"]
+        labels:
+          service: "netpulse-win"

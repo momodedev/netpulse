@@ -1,0 +1,33 @@
+{
+  "name": "degraded_wifi",
+  "window_seconds": 900,
+  "expected_status": "degraded",
+  "expected_cause": "wifi_instability",
+  "expected_findings": ["rtt_p95_high", "jitter_high", "wifi_signal_weak", "wifi_signal_falling"],
+  "rtt_targets": [
+    {
+      "id": "corp-edge",
+      "protocol": "tcp",
+      "corporate": true,
+      "interval_seconds": 5,
+      "count": 180,
+      "rtt_ms_pattern": [60, 88, 62, 95, 65, 98],
+      "failure_every": 0
+    }
+  ],
+  "dns": {
+    "resolver_id": "system",
+    "interval_seconds": 15,
+    "count": 60,
+    "latency_ms_pattern": [25, 30, 28, 32],
+    "failure_every": 0
+  },
+  "adapters": [
+    {"offset_seconds": 0, "media": "wifi", "operational": true, "rx_bps": 433000000, "tx_bps": 433000000, "signal_quality": 65, "vpn_state": "disconnected"},
+    {"offset_seconds": 450, "media": "wifi", "operational": true, "rx_bps": 144000000, "tx_bps": 144000000, "signal_quality": 40, "vpn_state": "disconnected"},
+    {"offset_seconds": 890, "media": "wifi", "operational": true, "rx_bps": 144000000, "tx_bps": 144000000, "signal_quality": 34, "vpn_state": "disconnected"}
+  ],
+  "events": [
+    {"offset_seconds": 440, "type": "wifi_roaming", "severity": "info", "subject_id": "wifi0"}
+  ]
+}

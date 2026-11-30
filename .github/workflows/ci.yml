@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-race-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted files:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Vet
+        run: go vet ./...
+      - name: Race-enabled portable tests
+        run: go test -race -count=1 ./...
+      - name: Validate Grafana dashboard JSON
+        run: python3 -m json.tool deployments/grafana/dashboards/netpulse.json > /dev/null
+      - name: Vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+  windows-build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Vet on Windows
+        run: go vet ./...
+      - name: Run Windows tests
+        run: go test -count=1 ./...
+      - name: Build Windows amd64 & arm64 binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $commit = (git rev-parse --short HEAD)
+          $date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $ldflags = "-s -w -X main.version=ci -X main.commit=$commit -X main.date=$date"
+          $env:CGO_ENABLED = "0"
+          $env:GOOS = "windows"
+          $env:GOARCH = "amd64"
+          go build -trimpath -ldflags $ldflags -o dist/netpulse-windows-amd64.exe ./cmd/netpulse
+          $env:GOARCH = "arm64"
+          go build -trimpath -ldflags $ldflags -o dist/netpulse-windows-arm64.exe ./cmd/netpulse
+          & .\dist\netpulse-windows-amd64.exe validate-config -config configs/netpulse.example.yaml -service
+          Get-FileHash dist/*.exe -Algorithm SHA256 | Format-Table -AutoSize > dist/checksums.txt
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: netpulse-windows-binaries
+          path: |
+            dist/
+            configs/netpulse.example.yaml
+            deployments/

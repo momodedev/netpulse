@@ -1,0 +1,1 @@
+{"time":"2026-11-30T16:45:02.3090733+08:00","level":"INFO","msg":"starting netpulse","version":"0.1.0","commit":"entra-id","config_sha256":"23779f142a56fa2063dccba0caecb51790ab5e6db9e0ddaf91a8c40317907661","listen":"127.0.0.1:8080","mode":"hybrid","storage_path":".\\local\\netpulse.db"}

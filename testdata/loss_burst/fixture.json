@@ -1,0 +1,30 @@
+{
+  "name": "loss_burst",
+  "window_seconds": 900,
+  "expected_status": "unstable",
+  "expected_cause": "loss_or_latency_instability",
+  "expected_findings": ["rtt_p95_unstable", "packet_loss_unstable"],
+  "rtt_targets": [
+    {
+      "id": "corp-edge",
+      "protocol": "tcp",
+      "corporate": true,
+      "interval_seconds": 5,
+      "count": 180,
+      "rtt_ms_pattern": [25, 30, 185, 220, 28, 35],
+      "failure_every": 10
+    }
+  ],
+  "dns": {
+    "resolver_id": "system",
+    "interval_seconds": 15,
+    "count": 60,
+    "latency_ms_pattern": [20, 22, 21, 24],
+    "failure_every": 0
+  },
+  "adapters": [
+    {"offset_seconds": 0, "media": "ethernet", "operational": true, "rx_bps": 1000000000, "tx_bps": 1000000000, "vpn_state": "disconnected"},
+    {"offset_seconds": 890, "media": "ethernet", "operational": true, "rx_bps": 1000000000, "tx_bps": 1000000000, "vpn_state": "disconnected"}
+  ],
+  "events": []
+}

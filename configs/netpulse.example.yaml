@@ -1,0 +1,61 @@
+server:
+  listen: "127.0.0.1:8080"
+  request_timeout: 20s
+  shutdown_timeout: 10s
+
+storage:
+  path: 'C:\ProgramData\NetPulse\netpulse.db'
+  retention: 7d
+  cleanup_interval: 1h
+  busy_timeout: 5s
+
+probes:
+  rtt:
+    interval: 5s
+    timeout: 2s
+    samples_per_run: 1
+    loss_window: 5m
+    targets:
+      - {id: "corp-edge", host: "example.corp", port: 443, protocol: "tcp", corporate: true}
+      - {id: "dns-path", host: "1.1.1.1", protocol: "icmp", optional: true}
+  dns:
+    interval: 15s
+    timeout: 3s
+    names: ["example.corp"]
+  adapter:
+    interval: 10s
+  throughput:
+    enabled: false
+    interval: 15m
+    download_url: ""
+    upload_url: ""
+    max_bytes: 25000000
+    timeout: 30s
+
+analysis:
+  default_window: 1h
+  allowed_windows: [15m, 1h, 24h]
+  mode: "rules"                 # rules | hybrid
+  thresholds:
+    degraded_rtt_p95_ms: 80
+    unstable_rtt_p95_ms: 150
+    degraded_jitter_ms: 20
+    unstable_jitter_ms: 40
+    degraded_loss_ratio: 0.01
+    unstable_loss_ratio: 0.03
+    degraded_dns_p95_ms: 250
+  llm:
+    endpoint: ""
+    model: ""
+    auth_mode: "entra_id"       # entra_id | api_key
+    entra_scope: "https://ai.azure.com/.default"
+    entra_tenant_id: ""         # optional: pin Entra tenant ID when signed into multiple tenants
+    api_style: "auto"           # auto | responses | chat_completions
+    api_key_env: "NETPULSE_LLM_API_KEY"
+    timeout: 15s
+    send_network_names: false
+
+privacy:
+  persist_ssid: false
+  persist_bssid: false
+  stable_hash_network_names: true
