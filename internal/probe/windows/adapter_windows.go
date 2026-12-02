@@ -260,8 +260,16 @@ func isVPNHeuristic(ifType, tunnelType uint32, alias, desc string) bool {
 
 func scoreCandidate(row *mibIfRow2, isHardware bool, alias, desc string) int {
 	combined := strings.ToLower(alias + " " + desc)
-	// Deprioritize virtual hypervisor / loopback / bluetooth adapters.
-	if strings.Contains(combined, "vethernet") || strings.Contains(combined, "virtual") || strings.Contains(combined, "bluetooth") || strings.Contains(combined, "loopback") {
+	// Deprioritize virtual, hypervisor, VPN tunnel, loopback, and Bluetooth adapters so they
+	// do not flap against the physical Wi-Fi or wired Ethernet NIC.
+	if isVPNHeuristic(row.Type, row.TunnelType, alias, desc) ||
+		strings.Contains(combined, "vethernet") ||
+		strings.Contains(combined, "virtual") ||
+		strings.Contains(combined, "hyper-v") ||
+		strings.Contains(combined, "bluetooth") ||
+		strings.Contains(combined, "loopback") ||
+		strings.Contains(combined, "vmware") ||
+		strings.Contains(combined, "vbox") {
 		return 1
 	}
 	score := 10

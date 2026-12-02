@@ -69,25 +69,45 @@ func TestRegistryExportsRequiredFamiliesAndVPNUnknownOmitted(t *testing.T) {
 		SignalQuality:  &sig,
 		VPNState:       domain.VPNStateUnknown,
 	})
-	reg.IncDropped(DropReasonQueueFull)
+	reg.IncStoreBatchWritten()
 	reg.SetProbeLastSuccess("rtt", now)
 
 	fams := gatherMap(t, reg)
+
+	// Operational drop counter must be pre-initialized even before any drop occurs.
+	if _, ok := fams[MetricObservationsDropped]; !ok {
+		t.Fatalf("expected %s pre-initialized on startup", MetricObservationsDropped)
+	}
 
 	// VPN unknown must NOT emit netpulse_vpn_connected.
 	if _, ok := fams[MetricVPNConnected]; ok {
 		t.Fatalf("expected %s absent when VPN state is unknown", MetricVPNConnected)
 	}
 
-	// Switch VPN to connected -> metric must appear with value 1.
+	// Switch active interface from wifi0 -> eth0 -> wifi0 and verify stale interface is cleared.
+	reg.ObserveAdapter(domain.AdapterSnapshot{
+		ObservedAt:     now,
+		InterfaceLabel: "eth0",
+		Media:          domain.MediaTypeEthernet,
+		Operational:    true,
+		RxBps:          1_000_000_000,
+		TxBps:          1_000_000_000,
+		VPNState:       domain.VPNStateConnected,
+	})
 	reg.ObserveAdapter(domain.AdapterSnapshot{
 		ObservedAt:     now,
 		InterfaceLabel: "wifi0",
 		Media:          domain.MediaTypeWiFi,
 		Operational:    true,
+		RxBps:          866_000_000,
+		TxBps:          866_000_000,
+		SignalQuality:  &sig,
 		VPNState:       domain.VPNStateConnected,
 	})
 	fams = gatherMap(t, reg)
+	if upFam := fams[MetricInterfaceUp]; upFam == nil || len(upFam.GetMetric()) != 1 {
+		t.Fatalf("expected exactly 1 active interface_up metric after switch, got %+v", upFam)
+	}
 
 	required := []string{
 		MetricRTTSeconds,
@@ -104,6 +124,7 @@ func TestRegistryExportsRequiredFamiliesAndVPNUnknownOmitted(t *testing.T) {
 		MetricObservationsDropped,
 		MetricProbeLastSuccess,
 		MetricBuildInfo,
+		MetricStoreBatchesWritten,
 	}
 	for _, name := range required {
 		if _, ok := fams[name]; !ok {

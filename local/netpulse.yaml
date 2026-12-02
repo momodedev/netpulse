@@ -25,17 +25,18 @@ probes:
   adapter:
     interval: 10s
   throughput:
-    enabled: false
+    enabled: true
     interval: 15m
-    download_url: ""
-    upload_url: ""
-    max_bytes: 25000000
+    download_url: "https://speed.cloudflare.com/__down?bytes=5000000"
+    upload_url: "https://speed.cloudflare.com/__up"
+    max_bytes: 5000000
     timeout: 30s
 
 analysis:
-  default_window: 1h
+  default_window: 15m
   allowed_windows: [15m, 1h, 24h]
   mode: "hybrid"                # rules | hybrid
+  auto_interval: 5m
   thresholds:
     degraded_rtt_p95_ms: 80
     unstable_rtt_p95_ms: 150

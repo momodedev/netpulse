@@ -251,6 +251,9 @@ func validateAnalysis(a AnalysisConfig, retention time.Duration) error {
 	if !a.Mode.Valid() {
 		return fmt.Errorf("%w: analysis.mode %q must be %q or %q", domain.ErrConfigInvalid, a.Mode, domain.AnalysisModeRules, domain.AnalysisModeHybrid)
 	}
+	if a.AutoInterval.Std() < 0 {
+		return fmt.Errorf("%w: analysis.auto_interval must be non-negative", domain.ErrConfigInvalid)
+	}
 	if a.HybridCacheTTL.Std() <= 0 {
 		return fmt.Errorf("%w: analysis.hybrid_cache_ttl must be positive", domain.ErrConfigInvalid)
 	}

@@ -44,7 +44,23 @@ if (Test-Path -LiteralPath $promTool) {
     }
 }
 
-# Provision Grafana datasource, dashboard provider, dashboard JSON, and loopback custom.ini.
+# Ensure Infinity plugin is installed for live NetPulse API diagnosis & timeline panels.
+$grafPluginsDir = Join-Path $grafDir "data\plugins"
+if (-not (Test-Path -LiteralPath (Join-Path $grafPluginsDir "yesoreyeram-infinity-datasource"))) {
+    New-Item -ItemType Directory -Force -Path $grafPluginsDir | Out-Null
+    Push-Location $grafDir
+    try {
+        if ($grafUseServerSubcmd) {
+            & $grafExe cli --pluginsDir "$grafPluginsDir" plugins install yesoreyeram-infinity-datasource
+        } else {
+            & (Join-Path $grafDir "bin\grafana-cli.exe") --pluginsDir "$grafPluginsDir" plugins install yesoreyeram-infinity-datasource
+        }
+    } finally {
+        Pop-Location
+    }
+}
+
+# Provision Grafana datasources, dashboard provider, dashboard JSON, and loopback custom.ini.
 $grafConfDir   = Join-Path $grafDir "conf"
 $grafProvDs    = Join-Path $grafConfDir "provisioning\datasources"
 $grafProvDash  = Join-Path $grafConfDir "provisioning\dashboards"
@@ -53,8 +69,9 @@ $grafDataDir   = Join-Path $grafDir "data"
 
 New-Item -ItemType Directory -Force -Path $grafProvDs, $grafProvDash, $grafDashFiles, $grafDataDir | Out-Null
 
-Copy-Item -LiteralPath (Join-Path $RepoRoot "deployments\grafana\provisioning\datasources\prometheus.yml") `
-    -Destination (Join-Path $grafProvDs "prometheus.yml") -Force
+Get-ChildItem -Path (Join-Path $RepoRoot "deployments\grafana\provisioning\datasources") -Filter "*.yml" | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $grafProvDs $_.Name) -Force
+}
 
 Copy-Item -LiteralPath (Join-Path $RepoRoot "deployments\grafana\dashboards\netpulse.json") `
     -Destination (Join-Path $grafDashFiles "netpulse.json") -Force

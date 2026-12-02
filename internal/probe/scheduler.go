@@ -12,6 +12,7 @@ import (
 
 const (
 	defaultStartJitterFraction = 0.10
+	maxInitialStartJitter      = 5 * time.Second
 )
 
 // Job pairs a Probe with its cadence, execution deadline, and start jitter ratio.
@@ -163,6 +164,9 @@ func (s *Scheduler) computeInitialJitter(interval time.Duration, ratio float64) 
 	maxDelay := time.Duration(float64(interval) * ratio)
 	if maxDelay <= 0 {
 		return 0
+	}
+	if maxDelay > maxInitialStartJitter {
+		maxDelay = maxInitialStartJitter
 	}
 	return time.Duration(f * float64(maxDelay))
 }

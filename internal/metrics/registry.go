@@ -27,6 +27,7 @@ const (
 	MetricProbeLastSuccess    = "netpulse_probe_last_success_timestamp_seconds"
 	MetricBuildInfo           = "netpulse_build_info"
 	MetricStoreWriteErrors    = "netpulse_store_write_errors_total"
+	MetricStoreBatchesWritten = "netpulse_store_batches_written_total"
 
 	LabelTarget    = "target"
 	LabelProtocol  = "protocol"
@@ -76,6 +77,7 @@ type Registry struct {
 	probeLastSuccess    *prometheus.GaugeVec
 	buildInfo           *prometheus.GaugeVec
 	storeWriteErrors    prometheus.Counter
+	storeBatchesWritten prometheus.Counter
 }
 
 // NewRegistry creates an isolated Prometheus registry with all required NetPulse metrics.
@@ -143,6 +145,10 @@ func NewRegistry(opts Options) *Registry {
 			Name: MetricStoreWriteErrors,
 			Help: "Total SQLite batch persistence errors.",
 		}),
+		storeBatchesWritten: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: MetricStoreBatchesWritten,
+			Help: "Total SQLite observation batches persisted successfully.",
+		}),
 	}
 
 	reg.MustRegister(
@@ -161,7 +167,11 @@ func NewRegistry(opts Options) *Registry {
 		r.probeLastSuccess,
 		r.buildInfo,
 		r.storeWriteErrors,
+		r.storeBatchesWritten,
 	)
+
+	// Pre-initialize zero-valued operational drop counter so Prometheus & Grafana always see the series.
+	r.observationsDropped.WithLabelValues(DropReasonQueueFull).Add(0)
 
 	version := opts.Build.Version
 	if version == "" {

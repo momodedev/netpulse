@@ -36,6 +36,7 @@ analysis:
   default_window: 1h
   allowed_windows: [15m, 1h, 24h]
   mode: "rules"                 # rules | hybrid
+  auto_interval: 0s             # optional periodic diagnosis cadence, e.g. 5m (0s disables)
   thresholds:
     degraded_rtt_p95_ms: 80
     unstable_rtt_p95_ms: 150

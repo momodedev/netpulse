@@ -69,14 +69,16 @@ const (
 	DefaultThroughputJitterRatio  = 0.10
 	DefaultThroughputMaxRedirects = 3
 
-	DefaultAnalysisWindow      = 1 * time.Hour
-	DefaultHybridCacheTTL      = 60 * time.Second
-	DefaultMinCoverageRatio    = 0.50
-	DefaultStaleMultiplier     = 3
-	DefaultMaxDiagnosesLimit   = 100
-	DefaultDiagnosesPageSize   = 20
-	DefaultMaxLLMSummaryChars  = 600
-	DefaultMaxLLMResponseBytes = 64 * 1024
+	DefaultAnalysisWindow          = 1 * time.Hour
+	DefaultAutoAnalysisInterval    = 0 * time.Second
+	DefaultAutoAnalysisStartupWait = 10 * time.Second
+	DefaultHybridCacheTTL          = 60 * time.Second
+	DefaultMinCoverageRatio        = 0.50
+	DefaultStaleMultiplier         = 3
+	DefaultMaxDiagnosesLimit       = 100
+	DefaultDiagnosesPageSize       = 20
+	DefaultMaxLLMSummaryChars      = 600
+	DefaultMaxLLMResponseBytes     = 64 * 1024
 
 	DefaultDegradedRTTP95Ms        = 80.0
 	DefaultUnstableRTTP95Ms        = 150.0
@@ -353,6 +355,7 @@ type AnalysisConfig struct {
 	DefaultWindow       Duration            `yaml:"default_window" json:"default_window"`
 	AllowedWindows      []Duration          `yaml:"allowed_windows" json:"allowed_windows"`
 	Mode                domain.AnalysisMode `yaml:"mode" json:"mode"`
+	AutoInterval        Duration            `yaml:"auto_interval" json:"auto_interval"`
 	Thresholds          ThresholdsConfig    `yaml:"thresholds" json:"thresholds"`
 	LLM                 LLMConfig           `yaml:"llm" json:"llm"`
 	HybridCacheTTL      Duration            `yaml:"hybrid_cache_ttl" json:"hybrid_cache_ttl"`

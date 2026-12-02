@@ -58,8 +58,12 @@ func TestGrafanaDashboardJSONValidAndComplete(t *testing.T) {
 		"netpulse_interface_up",
 		"netpulse_vpn_connected",
 		"netpulse_observations_dropped_total",
+		"netpulse_store_batches_written_total",
 		"netpulse_probe_last_success_timestamp_seconds",
 		"netpulse_build_info",
+		"yesoreyeram-infinity-datasource",
+		"/api/v1/diagnoses",
+		"/api/v1/events",
 	} {
 		if !strings.Contains(text, metric) {
 			t.Errorf("dashboard missing expected metric expression %q", metric)

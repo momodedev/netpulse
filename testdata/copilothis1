@@ -1,0 +1,1834 @@
+User: According to the attached designs in NETPULSE_WIN_DETAILED_DESIGN.md, to implement those designs and requirements by Golang programming. and track the programming progress and make sure it work very well. Note: for programming, make sure the coding comply with the below rules about non-hard coding:
+
+In Go programming, avoiding hard-coding means keeping environment settings, secrets, tunable thresholds, and external endpoints outside your source code, while using typed constants, iota enums, standard library path/config helpers, and code generation where values belong in code.Core Rules for Non-Hard Coding in GoLoad Environment Values &amp; Secrets via Env Vars or Config Structs
+Never embed hostnames, ports, API keys, DSNs, or tokens in .go files. Read them from environment variables (os.Getenv / os.LookupEnv), a structured config loader (such as envconfig or koanf), or a secret store at startup, and fail fast if required values are missing.Replace Magic Numbers and Magic Strings with Typed Constants or iota
+Avoid bare literals like 30, 5 * 1024 * 1024, or "active" scattered across functions. Define explicit constants or typed enum sets using iota so intent is clear and updates happen in one place.Keep Timeouts, Intervals, and Thresholds Configurable
+Values like HTTP client timeouts, probe intervals, retry counts, worker pool sizes, and alert thresholds often need tuning per environment (for example, on a Windows laptop vs. a server). Expose them in your config struct with sensible defaults rather than baking them deep into handlers or loops.Build Paths with path/filepath and OS Helpers—Never Literal Slashes
+Avoid literal paths like "C:\\ProgramData\\App\\db.sqlite" or "/var/log/app.log". Use filepath.Join(...), os.UserConfigDir(), os.UserCacheDir(), or os.TempDir() so paths stay idiomatic and cross-platform.Derive Sizes, Capacities, and Counts Dynamically
+Do not hard-code slice lengths, buffer sizes, or loop bounds when Go can compute them directly with len(s), cap(s), or make(..., len(items)).Use net/url and Parameterized SQL Instead of String Concatenation
+Construct URLs and query parameters with url.Parse / url.Values and pass query arguments via placeholders ($1, ?) in database/sql or pgx rather than interpolating literal strings.Embed Static Assets Only When Appropriate (//go:embed)
+For SQL migrations, templates, or default config schemas bundled into a binary, prefer //go:embed over brittle relative file reads—while keeping runtime overrides in config or environment variables.Avoid Duplicating Schemas, Routes, or Enum Maps Manually
+When constants, route paths, or status mappings repeat across packages, consolidate them into a single shared definition or use go generate rather than retyping string literals in multiple files.Where Values Belong in a Go ServiceValue CategoryGo ExamplesWhere It Should LiveTrue Constants &amp; Enumsconst maxRetries = 3, iota status codes, time.SecondNamed const declarationsRuntime &amp; Tunable SettingsListen address, poll interval, DB path, log levelConfig struct populated from env vars / config fileSecrets &amp; CredentialsLLM API key, TLS key path, DB passwordRuntime env vars or secret manager (never committed)Filesystem LocationsData dir, log dir, temp dirfilepath.Join + os.UserConfigDir / os.TempDir / configDynamic Business RulesFeature toggles, thresholds, rate limitsConfig, database, or feature-flag providerGo-Specific Pitfall to Watch Out ForDon't over-externalize invariants: Mathematical identities, protocol constants, and Go's time.Duration units belong as const values in code—externalizing every single number into environment variables makes configuration bloated and error-prone.Validate config at startup: Parse and validate configuration once in main or a config.Load() helper before starting HTTP servers or background workers so misconfiguration fails immediately instead of mid-request.
+
+Copilot: I'll start by reading the detailed design document [NETPULSE_WIN_DETAILED_DESIGN.md](<c:/Users/v-chengzhiz/Downloads/NETPULSE_WIN_DETAILED_DESIGN.md>), checking the current [netpulse/](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse>) workspace contents, and verifying the installed Go toolchain.
+
+Read [](), lines 1 to 250
+Completed with input: {
+  "path": "c:\\Users\\v-chengzhiz\\Downloads\\NETPULSE_WIN_DETAILED_DESIGN.md",
+  "view_range": [
+    1,
+    250
+  ]
+}
+
+Read [](), lines 251 to 456
+Completed with input: {
+  "path": "c:\\Users\\v-chengzhiz\\Downloads\\NETPULSE_WIN_DETAILED_DESIGN.md",
+  "view_range": [
+    251,
+    456
+  ]
+}
+
+Read []()
+Completed with input: {
+  "path": "C:\\Users\\v-chengzhiz\\OneDrive - Microsoft\\Documents\\netpulse"
+}
+
+Ran terminal command: go version; go env GOOS GOARCH CGO_ENABLED
+
+I have reviewed the design specification in [NETPULSE_WIN_DETAILED_DESIGN.md](<c:/Users/v-chengzhiz/Downloads/NETPULSE_WIN_DETAILED_DESIGN.md>) and confirmed the workspace is empty with Go 1.27.4 (`windows/amd64`) available.
+
+I will track our progress across vertical slices in the session database and start **Slice 1**: initializing the Go module, installing core dependencies, and implementing `internal/domain` and `internal/config` following all non-hardcoding rules.
+
+Insert vertical slice todos
+Completed with input: {
+  "description": "Insert vertical slice todos",
+  "query": "INSERT INTO todos (id, title, description, status) VALUES\n  ('slice-1-init', 'Initializing module, domain, and config', 'Init go.mod, install dependencies, implement internal/domain and internal/config with validation, non-hardcoded defaults/paths, redaction, and tests.', 'in_progress'),\n  ('slice-2-store', 'Implementing SQLite store and migrations', 'Create migrations/001_init.sql + embed.go and internal/store (WAL, batching, checkpoints, rollups, retention, queries) with integration tests.', 'pending'),\n  ('slice-3-probes', 'Implementing probes and Windows collectors', 'Implement internal/probe (scheduler, TCP RTT, DNS, throughput) and internal/probe/windows (adapter, Wi-Fi, ICMP + stubs) with tests.', 'pending'),\n  ('slice-4-metrics-aggregator', 'Implementing Prometheus metrics and aggregator', 'Implement internal/metrics (14 metrics, bounded labels) and internal/aggregator (backpressure, rolling stats, events, store writer) with tests.', 'pending'),\n  ('slice-5-analyzer', 'Implementing deterministic analyzer and LLM hybrid', 'Implement internal/analyzer (snapshot, rules, service, llm, schema, prompt), 4 golden fixtures in testdata/, and tests.', 'pending'),\n  ('slice-6-api', 'Implementing Chi HTTP API and auth', 'Implement internal/api (router, handlers, dto, errors, middleware, bearer token auth) with contract, security, and fuzz tests.', 'pending'),\n  ('slice-7-service-cli', 'Implementing Windows service, CLI, and E2E', 'Implement internal/service (run, windows, console), cmd/netpulse/main.go, rotating JSON logger, E2E and soak tests.', 'pending'),\n  ('slice-8-deployments-docs', 'Creating deployments, CI, Makefile, and docs', 'Create configs/netpulse.example.yaml, Prometheus/Grafana configs & dashboard, Windows PS scripts, CI workflow, copilot-instructions, Makefile, README.', 'pending'),\n  ('slice-9-verify', 'Running full verification and smoke tests', 'Run gofmt, go vet, go test, Windows build, live binary smoke test (healthz/readyz/metrics/summary/analyze), and verify all requirements.', 'pending');\nINSERT INTO todo_deps (todo_id, depends_on) VALUES\n  ('slice-2-store', 'slice-1-init'),\n  ('slice-3-probes', 'slice-1-init'),\n  ('slice-4-metrics-aggregator', 'slice-2-store'),\n  ('slice-4-metrics-aggregator', 'slice-3-probes'),\n  ('slice-5-analyzer', 'slice-2-store'),\n  ('slice-6-api', 'slice-4-metrics-aggregator'),\n  ('slice-6-api', 'slice-5-analyzer'),\n  ('slice-7-service-cli', 'slice-6-api'),\n  ('slice-8-deployments-docs', 'slice-7-service-cli'),\n  ('slice-9-verify', 'slice-8-deployments-docs');"
+}
+
+Ran terminal command: go mod init github.com/netpulse/netpulse-win; if ($?) { go get github.com/go-chi/chi/v5 github.com/prometheus/client_golang/prometheus github.com/prometheus/client_golang/prometheus/promhttp gopkg.in/yaml.v3 golang.org/x/sys/windows modernc.org/sqlite }
+
+I've initialized the Go module (`github.com/netpulse/netpulse-win`) and started installing dependencies (`chi/v5`, `prometheus/client_golang`, `yaml.v3`, `golang.org/x/sys/windows`, and pure-Go `modernc.org/sqlite`). While module download finishes, I'll create the project directory layout and start implementing Slice 1 (`internal/domain` and `internal/config`).
+
+Ran terminal command: $dirs = @(
+  'cmd\netpulse',
+  'internal\domain',
+  'internal\config',
+  'internal\store',
+  'internal\probe\windows',
+  'internal\metrics',
+  'internal\aggregator',
+  'internal\analyzer',
+  'internal\api',
+  'internal\service',
+  'migrations',
+  'configs',
+  'deployments\prometheus',
+  'deployments\grafana\provisioning\datasources',
+  'deployments\grafana\provisioning\dashboards',
+  'deployments\grafana\dashboards',
+  'deployments\windows',
+  'testdata\healthy',
+  'testdata\degraded_wifi',
+  'testdata\dns_vpn',
+  'testdata\loss_burst',
+  '.github\workflows'
+)
+foreach ($d in $dirs) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+'Directories created'
+
+`Initialize Go module and install dependencies` completed
+
+Read Terminal
+Completed with input: {
+  "shellId": "227",
+  "delay": 0
+}
+
+I've initialized the Go module (`github.com/netpulse/netpulse-win`), installed all required dependencies (`chi/v5`, `modernc.org/sqlite`, `prometheus/client_golang`, `yaml.v3`, `golang.org/x/sys/windows`), and created the workspace directory structure. I am tracking implementation progress across 9 vertical slices in the session database.
+
+Next, I'll implement Slice 1: `internal/domain` (typed constants, enums, data models, quality math, and privacy hashing) and `internal/config` (YAML loader with strict unknown-key rejection, OS-derived paths, environment-only secrets, and full startup validation).
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Ran terminal command: gofmt -w internal/domain internal/config; go vet ./internal/domain/... ./internal/config/...; if ($?) { go test -v ./internal/domain/... ./internal/config/... }
+
+Edit []()
+
+Ran terminal command: gofmt -w internal/domain internal/config; go vet ./internal/domain/... ./internal/config/...; if ($?) { go test -v ./internal/domain/... ./internal/config/... }
+
+I have initialized the Go module, verified the `internal/domain` and `internal/config` packages (including strict YAML loading, loopback/HTTPS validation, secret redaction, and fuzz seeds), and am now implementing the SQLite storage layer with embedded migrations, WAL mode, rollups, and chunked retention.
+
+Mark Slice 1 done and Slice 2 in progress
+Completed with input: {
+  "description": "Mark Slice 1 done and Slice 2 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-1-init';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-2-store';"
+}
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+I've completed Slice 1 (`internal/domain` and `internal/config`, all tests passing) and implemented Slice 2 (`migrations/` and `internal/store` with SQLite WAL, batched writes, rollups, and bounded retention). Next, I'll format, vet, and run the store integration tests.
+
+Ran terminal command: gofmt -w migrations internal/store; go vet ./migrations/... ./internal/store/...; if ($?) { go test -v ./internal/store/... }
+
+Mark Slice 2 done and Slice 3 in progress
+Completed with input: {
+  "description": "Mark Slice 2 done and Slice 3 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-2-store';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-3-probes';"
+}
+
+Microsoft Docs Search
+Completed with input: {
+  "query": "IcmpSendEcho2 ICMP_ECHO_REPLY 64-bit Windows struct layout"
+}
+
+Microsoft Docs Search
+Completed with input: {
+  "query": "MIB_IF_ROW2 GetIfEntry2 netioapi struct definition"
+}
+
+Microsoft Docs Search
+Completed with input: {
+  "query": "WLAN_CONNECTION_ATTRIBUTES WLAN_ASSOCIATION_ATTRIBUTES WlanQueryInterface struct definition"
+}
+
+Microsoft Docs Fetch
+Completed with input: {
+  "url": "https://learn.microsoft.com/en-us/windows/win32/api/ipexport/ns-ipexport-icmp_echo_reply32"
+}
+
+Microsoft Docs Fetch
+Completed with input: {
+  "url": "https://learn.microsoft.com/en-us/windows/win32/api/netioapi/ns-netioapi-mib_if_row2"
+}
+
+Microsoft Docs Fetch
+Completed with input: {
+  "url": "https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/ns-wlanapi-wlan_association_attributes"
+}
+
+Read [](), lines 1 to 75
+Completed with input: {
+  "path": "C:\\Users\\V-CHEN~1\\AppData\\Local\\Temp\\1796018093234-copilot-tool-output-f9a7f361d1d0483fb6f0510bc3fe45c6.txt",
+  "view_range": [
+    1,
+    75
+  ]
+}
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Ran terminal command: gofmt -w internal/probe; go vet ./internal/probe/...; if ($?) { go test -v ./internal/probe/... }
+
+Edit []()
+
+Ran terminal command: gofmt -w internal/probe; go vet ./internal/probe/...; if ($?) { go test -v ./internal/probe/... }
+
+Mark Slice 3 done and Slice 4 in progress
+Completed with input: {
+  "description": "Mark Slice 3 done and Slice 4 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-3-probes';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-4-metrics-aggregator';"
+}
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Ran terminal command: gofmt -w internal/metrics internal/aggregator; go vet ./internal/metrics/... ./internal/aggregator/...; if ($?) { go test -v ./internal/metrics/... ./internal/aggregator/... }
+
+Edit []()
+
+Ran terminal command: gofmt -w internal/aggregator; go vet ./internal/aggregator/...; if ($?) { go test -v ./internal/aggregator/... }
+
+Mark Slice 4 done and Slice 5 in progress
+Completed with input: {
+  "description": "Mark Slice 4 done and Slice 5 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-4-metrics-aggregator';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-5-analyzer';"
+}
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Ran terminal command: gofmt -w internal/analyzer; go vet ./internal/analyzer/...; if ($?) { go test -v ./internal/analyzer/... }
+
+Edit []()
+
+Ran terminal command: go test -v ./internal/analyzer/...
+
+Edit []()
+
+Ran terminal command: go test -v ./internal/analyzer/...
+
+Mark Slice 5 done and Slice 6 in progress
+Completed with input: {
+  "description": "Mark Slice 5 done and Slice 6 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-5-analyzer';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-6-api';"
+}
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Ran terminal command: gofmt -w internal/api; go vet ./internal/api/...; if ($?) { go test -v ./internal/api/... }
+
+Mark Slice 6 done and Slice 7 in progress
+Completed with input: {
+  "description": "Mark Slice 6 done and Slice 7 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-6-api';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-7-service-cli';"
+}
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Ran terminal command: gofmt -w internal/service cmd/netpulse; go vet ./internal/service/... ./cmd/netpulse/...; if ($?) { go test -v ./internal/service/... ./cmd/netpulse/... }
+
+Mark Slice 7 done and Slice 8 in progress
+Completed with input: {
+  "description": "Mark Slice 7 done and Slice 8 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-7-service-cli';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-8-deployments-docs';"
+}
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Create []()
+
+Mark Slice 8 done and Slice 9 in progress
+Completed with input: {
+  "description": "Mark Slice 8 done and Slice 9 in progress",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-8-deployments-docs';\nUPDATE todos SET status = 'in_progress', updated_at = datetime('now') WHERE id = 'slice-9-verify';"
+}
+
+Ran terminal command: go mod tidy; gofmt -w .; $unfmt = gofmt -l .; if ($unfmt) { Write-Error "Unformatted: $unfmt"; exit 1 }; go vet ./...; if ($?) { go test -v -count=1 ./... }
+
+Read Terminal
+Completed with input: {
+  "delay": 120,
+  "shellId": "241"
+}
+
+Stop Terminal Session
+Completed with input: {
+  "shellId": "241"
+}
+
+Ran terminal command: gofmt -w .; $unfmt = gofmt -l .; if ($unfmt) { Write-Error "Unformatted: $unfmt"; exit 1 }; go vet ./...; if ($?) { go test -count=1 ./... }
+
+Ran terminal command: go test -v -count=3 -run TestAppEndToEndFreshDirAndGracefulShutdown ./internal/service/...
+
+Ran terminal command: go test -v -count=10 -run TestAppEndToEndFreshDirAndGracefulShutdown ./internal/service/...
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Ran terminal command: gofmt -w .; $unfmt = gofmt -l .; if ($unfmt) { Write-Error "Unformatted: $unfmt"; exit 1 }
+go vet ./...; if (-not $?) { exit 1 }
+go test -count=1 ./...; if (-not $?) { exit 1 }
+New-Item -ItemType Directory -Force -Path bin | Out-Null
+$env:CGO_ENABLED = "0"
+$env:GOOS = "windows"; $env:GOARCH = "amd64"
+go build -trimpath -ldflags "-s -w -X main.version=0.1.0 -X main.commit=verified" -o bin\netpulse.exe .\cmd\netpulse; if (-not $?) { exit 1 }
+$env:GOARCH = "arm64"
+go build -trimpath -ldflags "-s -w -X main.version=0.1.0 -X main.commit=verified" -o bin\netpulse-arm64.exe .\cmd\netpulse; if (-not $?) { exit 1 }
+$env:GOOS = "linux"; $env:GOARCH = "amd64"
+go build -trimpath -o bin\netpulse-linux .\cmd\netpulse; if (-not $?) { exit 1 }
+Remove-Item bin\netpulse-arm64.exe, bin\netpulse-linux -Force
+"All builds and tests succeeded"
+
+Ran terminal command: .\bin\netpulse.exe version
+.\bin\netpulse.exe validate-config -config .\configs\netpulse.example.yaml -service
+if (-not $?) { exit 1 }
+
+$smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("netpulse-smoke-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+$dbPath = (Join-Path $smokeDir "netpulse.db")
+$cfgPath = (Join-Path $smokeDir "netpulse.yaml")
+
+# Pick a free local port for the API
+$tcpProbe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$tcpProbe.Start()
+$apiPort = $tcpProbe.LocalEndpoint.Port
+$tcpProbe.Stop()
+
+$yaml = @"
+server:
+  listen: "127.0.0.1:$apiPort"
+  request_timeout: 15s
+  shutdown_timeout: 5s
+storage:
+  path: '$dbPath'
+  retention: 7d
+  cleanup_interval: 1h
+  busy_timeout: 5s
+probes:
+  rtt:
+    interval: 1s
+    timeout: 1s
+    samples_per_run: 1
+    loss_window: 5m
+    targets:
+      - {id: "local-api", host: "127.0.0.1", port: $apiPort, protocol: "tcp"}
+  dns:
+    interval: 2s
+    timeout: 2s
+    names: ["localhost"]
+  adapter:
+    interval: 2s
+  throughput:
+    enabled: false
+analysis:
+  default_window: 15m
+  allowed_windows: [15m, 1h, 24h]
+  mode: "rules"
+privacy:
+  persist_ssid: false
+  persist_bssid: false
+  stable_hash_network_names: true
+"@
+Set-Content -Path $cfgPath -Value $yaml -Encoding UTF8
+
+$proc = Start-Process -FilePath ".\bin\netpulse.exe" -ArgumentList @("run", "-config", $cfgPath) -PassThru -NoNewWindow
+try {
+    $base = "http://127.0.0.1:$apiPort"
+    $ready = $false
+    for ($i = 0; $i -lt 30; $i++) {
+        try {
+            $r = Invoke-WebRequest -Uri "$base/readyz" -UseBasicParsing -TimeoutSec 2
+            if ($r.StatusCode -eq 200) { $ready = $true; break }
+        } catch { Start-Sleep -Milliseconds 250 }
+    }
+    if (-not $ready) { throw "Service never became ready at $base/readyz" }
+
+    Start-Sleep -Milliseconds 1500
+
+    $hz = (Invoke-WebRequest -Uri "$base/healthz" -UseBasicParsing).Content
+    $rz = (Invoke-WebRequest -Uri "$base/readyz" -UseBasicParsing).Content
+    $mx = (Invoke-WebRequest -Uri "$base/metrics" -UseBasicParsing).Content
+    $sm = (Invoke-WebRequest -Uri "$base/api/v1/summary?window=15m" -UseBasicParsing).Content
+    $an = (Invoke-WebRequest -Uri "$base/api/v1/analyze?window=15m&mode=rules" -Method Post -UseBasicParsing).Content
+
+    Write-Output "HEALTHZ: $hz"
+    Write-Output "READYZ: $rz"
+    Write-Output "METRICS_HAS_RTT: $($mx.Contains('netpulse_rtt_seconds'))"
+    Write-Output "METRICS_HAS_BUILD_INFO: $($mx.Contains('netpulse_build_info'))"
+    Write-Output "SUMMARY: $sm"
+    Write-Output "ANALYZE: $an"
+
+    $authStatus = 0
+    try {
+        Invoke-WebRequest -Uri "$base/api/v1/throughput" -Method Post -UseBasicParsing | Out-Null
+    } catch {
+        $authStatus = [int]$_.Exception.Response.StatusCode
+    }
+    Write-Output "THROUGHPUT_UNAUTH_STATUS: $authStatus"
+    if ($authStatus -ne 401) { throw "Expected 401 on unauthenticated POST /api/v1/throughput, got $authStatus" }
+} finally {
+    if ($proc -and -not $proc.HasExited) {
+        Stop-Process -Id $proc.Id
+        $proc.WaitForExit(5000) | Out-Null
+    }
+    Remove-Item -Path $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+Tool execution failed: Command not executed. The 'Stop-Process' command must specify at least one process using -Id <PID>.
+
+Search for `C:\\\\|ProgramData\\|Program Files|sk-[a-zA-Z0-9]`
+
+Ran terminal command: .\bin\netpulse.exe version
+.\bin\netpulse.exe validate-config -config .\configs\netpulse.example.yaml -service
+if (-not $?) { exit 1 }
+
+$smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("netpulse-smoke-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+$dbPath = (Join-Path $smokeDir "netpulse.db")
+$cfgPath = (Join-Path $smokeDir "netpulse.yaml")
+
+$tcpProbe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$tcpProbe.Start()
+$apiPort = $tcpProbe.LocalEndpoint.Port
+$tcpProbe.Stop()
+
+$yaml = @"
+server:
+  listen: "127.0.0.1:$apiPort"
+  request_timeout: 15s
+  shutdown_timeout: 5s
+storage:
+  path: '$dbPath'
+  retention: 7d
+  cleanup_interval: 1h
+  busy_timeout: 5s
+probes:
+  rtt:
+    interval: 1s
+    timeout: 1s
+    samples_per_run: 1
+    loss_window: 5m
+    targets:
+      - {id: "local-api", host: "127.0.0.1", port: $apiPort, protocol: "tcp"}
+  dns:
+    interval: 2s
+    timeout: 2s
+    names: ["localhost"]
+  adapter:
+    interval: 2s
+  throughput:
+    enabled: false
+analysis:
+  default_window: 15m
+  allowed_windows: [15m, 1h, 24h]
+  mode: "rules"
+privacy:
+  persist_ssid: false
+  persist_bssid: false
+  stable_hash_network_names: true
+"@
+Set-Content -Path $cfgPath -Value $yaml -Encoding UTF8
+
+$psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path ".\bin\netpulse.exe").Path, "run -config `"$cfgPath`"")
+$psi.UseShellExecute = $false
+$psi.RedirectStandardError = $true
+$proc = [System.Diagnostics.Process]::Start($psi)
+try {
+    $base = "http://127.0.0.1:$apiPort"
+    $ready = $false
+    for ($i = 0; $i -lt 30; $i++) {
+        try {
+            $r = Invoke-WebRequest -Uri "$base/readyz" -UseBasicParsing -TimeoutSec 2
+            if ($r.StatusCode -eq 200) { $ready = $true; break }
+        } catch { Start-Sleep -Milliseconds 250 }
+    }
+    if (-not $ready) { throw "Service never became ready at $base/readyz" }
+
+    Start-Sleep -Milliseconds 1500
+
+    $hz = (Invoke-WebRequest -Uri "$base/healthz" -UseBasicParsing).Content
+    $rz = (Invoke-WebRequest -Uri "$base/readyz" -UseBasicParsing).Content
+    $mx = (Invoke-WebRequest -Uri "$base/metrics" -UseBasicParsing).Content
+    $sm = (Invoke-WebRequest -Uri "$base/api/v1/summary?window=15m" -UseBasicParsing).Content
+    $an = (Invoke-WebRequest -Uri "$base/api/v1/analyze?window=15m&mode=rules" -Method Post -UseBasicParsing).Content
+
+    Write-Output "HEALTHZ: $hz"
+    Write-Output "READYZ: $rz"
+    Write-Output "METRICS_HAS_RTT: $($mx.Contains('netpulse_rtt_seconds'))"
+    Write-Output "METRICS_HAS_BUILD_INFO: $($mx.Contains('netpulse_build_info'))"
+    Write-Output "METRICS_HAS_LINK_SPEED: $($mx.Contains('netpulse_link_speed_bps'))"
+    Write-Output "SUMMARY: $sm"
+    Write-Output "ANALYZE: $an"
+
+    $authStatus = 0
+    try {
+        Invoke-WebRequest -Uri "$base/api/v1/throughput" -Method Post -UseBasicParsing | Out-Null
+    } catch {
+        $authStatus = [int]$_.Exception.Response.StatusCode
+    }
+    Write-Output "THROUGHPUT_UNAUTH_STATUS: $authStatus"
+    if ($authStatus -ne 401) { throw "Expected 401 on unauthenticated POST /api/v1/throughput, got $authStatus" }
+} finally {
+    if ($proc -and -not $proc.HasExited) {
+        $proc.Kill()
+        $proc.WaitForExit(5000) | Out-Null
+    }
+    Remove-Item -Path $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Mark Slice 9 done and list all todos
+Completed with input: {
+  "description": "Mark Slice 9 done and list all todos",
+  "query": "UPDATE todos SET status = 'done', updated_at = datetime('now') WHERE id = 'slice-9-verify';\nSELECT id, title, status FROM todos ORDER BY created_at ASC;"
+}
+
+Ran terminal command: Remove-Item -Path bin -Recurse -Force -ErrorAction SilentlyContinue; go test -count=1 ./...
+
+Implemented **NetPulse for Windows 11 Enterprise** in Go according to [NETPULSE_WIN_DETAILED_DESIGN.md](<C:/Users/v-chengzhiz/Downloads/NETPULSE_WIN_DETAILED_DESIGN.md>), organized into 9 vertical slices tracked through the session task tracker and verified end to end.
+
+### Progress Tracking Summary (9/9 Completed)
+
+| Slice | Scope | Status |
+|---|---|---|
+| `slice-1-init` | Go module (`go.mod`), `internal/domain`, `internal/config` (YAML loader, strict validation, redaction, SHA-256 digest) | Done |
+| `slice-2-store` | Embedded SQLite migrations (`migrations/001_init.sql`) and `internal/store` (WAL mode, single-writer batching, checkpoints, rollups, bounded-chunk retention) | Done |
+| `slice-3-probes` | `internal/probe` (single-flight jittered scheduler, TCP/ICMP RTT, round-robin DNS, HTTPS throughput) & `internal/probe/windows` (`GetIfEntry2`, `WlanQueryInterface`, `IcmpSendEcho2`, plus `!windows` stubs) | Done |
+| `slice-4-metrics-aggregator` | `internal/metrics` (dedicated Prometheus registry, all `netpulse_*` families, bounded labels) & `internal/aggregator` (drop-oldest backpressure, priority event preservation, transition detection) | Done |
+| `slice-5-analyzer` | `internal/analyzer` (immutable snapshot, deterministic rule engine, confidence formula, optional HTTPS LLM client with strict JSON schema validation, 60s hybrid cache, 429 semaphore, `rules_fallback`) + 4 golden fixtures | Done |
+| `slice-6-api` | `internal/api` (Chi v5 middleware chain, `/healthz`, `/readyz`, `/metrics`, `/api/v1/summary`, `/api/v1/analyze`, `/api/v1/diagnoses`, `/api/v1/events`, bearer-protected `/api/v1/throughput`) | Done |
+| `slice-7-service-cli` | `internal/service` (console & Windows SCM lifecycle, graceful shutdown, rotating JSON logger with redaction) & `cmd/netpulse/main.go` (`run`, `service install/uninstall`, `validate-config`, `version`) | Done |
+| `slice-8-deployments-docs` | Example YAML config, Prometheus & Grafana provisioning + dashboard JSON, Windows PowerShell install/uninstall/upgrade scripts, CI workflow, Copilot instructions, `Makefile`, `README.md` | Done |
+| `slice-9-verify` | `gofmt`, `go vet`, full `go test ./...`, cross-platform builds (`windows/amd64`, `windows/arm64`, `linux/amd64`), non-hardcoding audit, and live binary HTTP smoke test | Done |
+
+### Key Implemented Packages & Artifacts
+
+- **Domain & Math:** [sample.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/domain/sample.go>), [event.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/domain/event.go>), [report.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/domain/report.go>), [quality.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/domain/quality.go>)
+- **Config & Validation:** [config.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go>), [load.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/load.go>), [validate.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/validate.go>)
+- **SQLite Persistence:** [001_init.sql](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/migrations/001_init.sql>), [embed.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/migrations/embed.go>), [sqlite.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/store/sqlite.go>), [migrate.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/store/migrate.go>), [queries.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/store/queries.go>), [retention.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/store/retention.go>)
+- **Collectors & Windows Native Wrappers:** [scheduler.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/scheduler.go>), [rtt.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/rtt.go>), [dns.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/dns.go>), [throughput.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/throughput.go>), [adapter.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/adapter.go>), [adapter_windows.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/windows/adapter_windows.go>), [wifi_windows.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/windows/wifi_windows.go>), [icmp_windows.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/probe/windows/icmp_windows.go>) (with `!windows` stubs)
+- **Metrics & Aggregator:** [registry.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/metrics/registry.go>), [collect.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/metrics/collect.go>), [aggregator.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/aggregator/aggregator.go>)
+- **Analyzer & Golden Fixtures:** [snapshot.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/snapshot.go>), [rules.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/rules.go>), [service.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/service.go>), [llm.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/llm.go>), [schema.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/schema.go>), [prompt.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/prompt.go>), [testdata/](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/testdata>)
+- **Chi API & Service/CLI:** [router.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/api/router.go>), [handlers.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/api/handlers.go>), [dto.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/api/dto.go>), [errors.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/api/errors.go>), [middleware.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/api/middleware.go>), [run.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/service/run.go>), [windows.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/service/windows.go>), [console.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/service/console.go>), [main.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/cmd/netpulse/main.go>)
+- **Deployments, Config & Docs:** [netpulse.example.yaml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/configs/netpulse.example.yaml>), [prometheus.yml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/prometheus/prometheus.yml>), [netpulse.json](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/grafana/dashboards/netpulse.json>), [deployments/windows/](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/windows>), [ci.yml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/.github/workflows/ci.yml>), [Makefile](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/Makefile>), [README.md](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/README.md>)
+
+### Non-Hardcoding Compliance Highlights
+
+- **Env Vars & Startup-Validated Config:** External targets, endpoints, intervals, timeouts, batch sizes, histogram buckets, and thresholds live in [Config](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go:196>) and are validated once via [Load](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/load.go:23>) / [Validate](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/validate.go:25>). Secrets are read strictly from `NETPULSE_`-prefixed env vars (`yaml:"-" json:"-"`) and excluded from logs and config digests.
+- **Typed Constants & `iota` Enums:** Shared typed enums/constants replace magic strings and numbers across domain statuses, protocols, error classes, routes, API error codes, Prometheus metric/label names, and suggestion IDs.
+- **OS-Derived Paths & Embedded Migrations:** Paths are built with `filepath.Join` and `os.Getenv("ProgramData")` / `os.UserConfigDir()` / `os.TempDir()` via [DefaultDataDir](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go:180>); SQL migrations are embedded via `//go:embed` in [embed.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/migrations/embed.go>).
+- **Parameterized SQL & Structured URLs:** All SQLite queries use `?` placeholders; DSNs and remote endpoints are constructed/validated via `net/url` and `net.JoinHostPort`.
+
+### Verification Results
+
+- `gofmt -l .` — clean (0 unformatted files)
+- `go vet ./...` — passed across all packages
+- `go test -count=1 ./...` — all 10 test packages passed (`domain`, `config`, `store`, `probe`, `probe/windows` live Windows `GetIfEntry2`/`WlanQueryInterface`/`IcmpSendEcho2` integration tests, `metrics`, `aggregator`, `analyzer` including all 4 golden fixtures & hybrid LLM tests, `api`, and `service` including 24h accelerated soak & E2E graceful shutdown tests)
+- Cross-platform builds succeeded with `CGO_ENABLED=0` for `windows/amd64`, `windows/arm64`, and `linux/amd64`
+- Live Windows binary smoke test succeeded against a fresh temporary data directory (`version`, `validate-config`, `/healthz`, `/readyz`, `/metrics`, `/api/v1/summary`, `POST /api/v1/analyze`, and `401` on unauthenticated `POST /api/v1/throughput`)
+
+User: how to run the NETPULSE_Win application step by step in detail?
+
+Copilot: Here is the complete step-by-step guide to building, configuring, running, and verifying **NetPulse for Windows 11 Enterprise** (`netpulse-win`) in either **interactive console mode** (recommended first for local testing) or **Windows Service mode** (enterprise deployment).
+
+---
+
+## Prerequisites
+
+- **OS:** Windows 11 (x64 or arm64)
+- **Go:** Installed and on `PATH` (pure Go build with `CGO_ENABLED=0`; no C compiler required)
+- **Working directory:** Open PowerShell in the project folder:
+  ```powershell
+  Set-Location "C:\Users\v-chengzhiz\OneDrive - Microsoft\Documents\netpulse"
+  ```
+
+---
+
+## Option A: Run Interactively in Console Mode (No Admin Required)
+
+### Step 1: Build the executable
+
+```powershell
+New-Item -ItemType Directory -Force -Path .\bin | Out-Null
+$env:CGO_ENABLED = "0"
+go build -trimpath -ldflags "-s -w -X main.version=0.1.0 -X main.commit=local" -o .\bin\netpulse.exe .\cmd\netpulse
+```
+
+Verify the binary works:
+
+```powershell
+.\bin\netpulse.exe version
+```
+
+### Step 2: Create a local configuration file
+
+Copy [netpulse.example.yaml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/configs/netpulse.example.yaml>) to a local writable folder (so you don't need Administrator rights for `C:\ProgramData\NetPulse`):
+
+```powershell
+New-Item -ItemType Directory -Force -Path .\local | Out-Null
+Copy-Item .\configs\netpulse.example.yaml .\local\netpulse.yaml
+```
+
+Edit `.\local\netpulse.yaml` and update two sections for your actual network:
+1. **`storage.path`**: point to a writable path (for example `'./local/netpulse.db'`). [applyDerivedPaths](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/load.go:57>) automatically co-locates `api.token`, `privacy.salt`, and `logs\netpulse.log` in that same directory.
+2. **`probes.rtt.targets`** and **`probes.dns.names`**: replace placeholder `example.corp` with real hosts reachable from your machine (e.g., an internal corporate HTTPS gateway or `www.microsoft.com` / `1.1.1.1`).
+
+Example `.\local\netpulse.yaml` snippet:
+
+```yaml
+server:
+  listen: "127.0.0.1:8080"
+  request_timeout: 20s
+  shutdown_timeout: 10s
+
+storage:
+  path: ".\local\netpulse.db"
+  retention: 7d
+  cleanup_interval: 1h
+  busy_timeout: 5s
+
+probes:
+  rtt:
+    interval: 5s
+    timeout: 2s
+    samples_per_run: 1
+    loss_window: 5m
+    targets:
+      - {id: "corp-edge", host: "www.microsoft.com", port: 443, protocol: "tcp", corporate: true}
+      - {id: "dns-path", host: "1.1.1.1", protocol: "icmp", optional: true}
+  dns:
+    interval: 15s
+    timeout: 3s
+    names: ["www.microsoft.com"]
+  adapter:
+    interval: 10s
+  throughput:
+    enabled: false
+    interval: 15m
+    download_url: ""
+    upload_url: ""
+    max_bytes: 25000000
+    timeout: 30s
+
+analysis:
+  default_window: 1h
+  allowed_windows: [15m, 1h, 24h]
+  mode: "rules"
+```
+
+### Step 3: Validate the configuration
+
+Run `validate-config` to catch any unknown keys, invalid durations, non-loopback bind addresses, or invalid URLs before starting:
+
+```powershell
+.\bin\netpulse.exe validate-config -config .\local\netpulse.yaml -service=false
+```
+
+Expected output: JSON with `"status": "valid"` and `"config_sha256"`.
+
+### Step 4 (Optional): Configure Hybrid AI Mode Secrets
+
+If you enable `analysis.mode: "hybrid"` and set an HTTPS `analysis.llm.endpoint` and `analysis.llm.model`, supply the API key via an environment variable (never inside the YAML file):
+
+```powershell
+$env:NETPULSE_LLM_API_KEY = "<your-api-key>"
+```
+
+If the LLM endpoint is omitted or unreachable, NetPulse automatically falls back to deterministic rules (`"generated_by": "rules_fallback"`).
+
+### Step 5: Start NetPulse
+
+```powershell
+.\bin\netpulse.exe run -config .\local\netpulse.yaml
+```
+
+*(Alternatively, set `$env:NETPULSE_CONFIG = ".\local\netpulse.yaml"` and run `.\bin\netpulse.exe run`.)*
+
+On startup, NetPulse will:
+- Log the effective non-secret configuration and its SHA-256 digest
+- Create the SQLite database in WAL mode and run embedded migrations from [001_init.sql](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/migrations/001_init.sql>)
+- Generate `privacy.salt` and `api.token` next to the database
+- Start the RTT, DNS, and Windows adapter/Wi-Fi/VPN probes
+- Listen on `http://127.0.0.1:8080`
+
+### Step 6: Verify the running application
+
+Open a **second PowerShell window** and call the loopback API endpoints:
+
+```powershell
+# 1. Process liveness (200 OK)
+Invoke-RestMethod http://127.0.0.1:8080/healthz
+
+# 2. Readiness: migrations + writable SQLite + active schedulers (200 OK)
+Invoke-RestMethod http://127.0.0.1:8080/readyz
+
+# 3. Prometheus metrics scrape
+(Invoke-WebRequest http://127.0.0.1:8080/metrics -UseBasicParsing).Content | Select-String "netpulse_"
+
+# 4. Deterministic summary (no LLM call; allowed windows: 15m, 1h, 24h)
+Invoke-RestMethod "http://127.0.0.1:8080/api/v1/summary?window=15m" | ConvertTo-Json -Depth 6
+
+# 5. Run and persist a diagnosis report
+Invoke-RestMethod -Method Post "http://127.0.0.1:8080/api/v1/analyze?window=15m&mode=rules" | ConvertTo-Json -Depth 6
+
+# 6. View saved diagnosis history (max limit 100)
+Invoke-RestMethod "http://127.0.0.1:8080/api/v1/diagnoses?limit=20" | ConvertTo-Json -Depth 6
+
+# 7. View adapter/Wi-Fi/VPN state-change events
+Invoke-RestMethod "http://127.0.0.1:8080/api/v1/events?window=1h" | ConvertTo-Json -Depth 5
+```
+
+> **Note on initial status:** Right after a fresh start, `/api/v1/summary` and `/api/v1/analyze` will intentionally report `"status": "unknown"` and `"likely_cause": "insufficient_data"` until probes accumulate at least `analysis.min_coverage_ratio` (default `0.50`, i.e., ~7.5 minutes for a `15m` window).
+
+#### Optional: Trigger an on-demand throughput test (Bearer Auth)
+
+If `probes.throughput.enabled: true` and HTTPS URLs are configured, read the local bearer token from `api.token` and pass it in the `Authorization` header:
+
+```powershell
+$token = (Get-Content .\local\api.token -Raw).Trim()
+Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8080/api/v1/throughput `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+*(Calling without a valid bearer token returns `401 Unauthorized`.)*
+
+### Step 7: Stop gracefully
+
+Press **`Ctrl+C`** in the terminal running `netpulse.exe`. The service stops accepting HTTP requests, cancels probes, drains and flushes pending batches to SQLite, runs a WAL truncate checkpoint, and exits cleanly.
+
+---
+
+## Option B: Install & Run as a Windows Service (Administrator PowerShell)
+
+### Step 1: Build the production binary
+
+```powershell
+New-Item -ItemType Directory -Force -Path .\dist | Out-Null
+$env:CGO_ENABLED = "0"
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"   # or "arm64"
+go build -trimpath -ldflags "-s -w -X main.version=1.0.0" -o .\dist\netpulse-windows-amd64.exe .\cmd\netpulse
+```
+
+### Step 2: Prepare the service config
+
+Edit a copy of [netpulse.example.yaml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/configs/netpulse.example.yaml>) with your real probe targets and keep `storage.path: 'C:\ProgramData\NetPulse\netpulse.db'`.
+
+### Step 3: Run the installer script (as Administrator)
+
+```powershell
+.\deployments\windows\install.ps1 `
+  -BinaryPath .\dist\netpulse-windows-amd64.exe `
+  -ConfigSource .\configs\netpulse.example.yaml
+```
+
+[install.ps1](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/windows/install.ps1>) automatically:
+1. Installs the binary to `C:\Program Files\NetPulse\netpulse.exe`
+2. Copies the config to `C:\ProgramData\NetPulse\netpulse.yaml` (if not already present)
+3. Validates the config with `netpulse.exe validate-config -service`
+4. Registers the `NetPulse` Windows Service with automatic startup and failure-restart recovery
+5. Restricts `C:\ProgramData\NetPulse` ACLs to `SYSTEM`, `Administrators`, and `NT SERVICE\NetPulse`
+6. Starts the service and verifies `http://127.0.0.1:8080/readyz` returns `200 OK`
+
+### Step 4: Operate, upgrade, or uninstall the service
+
+```powershell
+# Check service state
+Get-Service NetPulse
+
+# Tail structured JSON logs
+Get-Content "C:\ProgramData\NetPulse\logs\netpulse.log" -Tail 50 -Wait
+
+# Safe upgrade (stops service -> backs up binary/config/DB -> swaps binary -> verifies /readyz -> auto-rollbacks binary on failure)
+.\deployments\windows\upgrade.ps1 -NewBinaryPath .\dist\netpulse-windows-amd64.exe
+
+# Uninstall service (add -PurgeData to also remove C:\ProgramData\NetPulse)
+.\deployments\windows\uninstall.ps1
+```
+
+---
+
+## Option C: Hook Up Prometheus & Grafana (Optional)
+
+1. **Prometheus:** Run Prometheus with [prometheus.yml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/prometheus/prometheus.yml>) (scrapes `127.0.0.1:8080/metrics` every 15s):
+   ```powershell
+   prometheus.exe --config.file=.\deployments\prometheus\prometheus.yml
+   ```
+2. **Grafana:**
+   - Either copy [deployments/grafana/provisioning/](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/grafana/provisioning>) into your Grafana provisioning directory, **or**
+   - In Grafana UI, go to **Dashboards → Import** and upload [netpulse.json](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/grafana/dashboards/netpulse.json>) (UID `netpulse-win-overview`).
+
+---
+
+## Running Automated Tests
+
+To verify everything locally without needing Internet access:
+
+```powershell
+go vet ./...
+go test -v -count=1 ./...
+```
+
+User: For Option A, step 4, how to configure Hybrid AI Mode Secrets for Microsoft Copilot 365 step by step ?
+
+Copilot: Read []()
+Completed with input: {
+  "path": "C:\\Users\\v-chengzhiz\\OneDrive - Microsoft\\Documents\\netpulse\\local\\netpulse.yaml"
+}
+
+Microsoft Docs Search
+Completed with input: {
+  "query": "Microsoft 365 Copilot Chat API REST endpoint authentication API key vs Entra ID"
+}
+
+Microsoft Docs Search
+Completed with input: {
+  "query": "Azure OpenAI Microsoft Foundry chat completions v1 endpoint Authorization Bearer api-key"
+}
+
+### Important Prerequisite: Microsoft 365 Copilot vs. Microsoft Foundry (Azure OpenAI)
+
+Before setting the secret, note an important Microsoft platform distinction:
+
+- **Microsoft 365 Copilot** (the M365 Copilot license / Microsoft Graph Copilot APIs) does **not** issue a static API key or expose an OpenAI-compatible `chat/completions` endpoint. Its APIs live on Microsoft Graph, require interactive **Microsoft Entra ID OAuth 2.0 delegated user tokens** + a Microsoft 365 Copilot license, and use a Graph-specific JSON schema.
+- **NetPulse's [HTTPLLMClient](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/llm.go:42>)** calls an HTTPS OpenAI-compatible Chat Completions endpoint (`messages`, `response_format: {"type":"json_object"}`) and authenticates using `Authorization: Bearer <secret>` loaded from the `NETPULSE_`-prefixed environment variable.
+- Therefore, for Microsoft enterprise environments, you have two paths:
+  1. **Recommended (works out of the box, no code changes):** Use **Microsoft Foundry / Azure OpenAI v1 Chat Completions API** (`https://<resource>.openai.azure.com/openai/v1/chat/completions` or `https://<resource>.services.ai.azure.com/openai/v1/chat/completions`), which officially accepts `Authorization: Bearer <API_KEY>` or `Authorization: Bearer <Entra_ID_token>`.
+  2. **If you specifically require Microsoft 365 Copilot:** You must either place an enterprise API gateway/proxy in front of Microsoft Graph Copilot that translates OpenAI Chat Completions requests, or extend [internal/analyzer/](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer>) with a dedicated Microsoft Graph OAuth 2.0 adapter.
+
+---
+
+## Step-by-Step: Configure Hybrid AI Mode with Microsoft Foundry / Azure OpenAI
+
+### Step 1: Obtain your endpoint, deployment name, and credential
+
+1. Open the **Microsoft Foundry portal** (or **Azure Portal**) and go to your Foundry / Azure OpenAI resource.
+2. Under **Deployments**, note your model **deployment name** (for example, `gpt-4o-mini` or `gpt-4.1-mini` — this goes into `analysis.llm.model`).
+3. Under **Keys and Endpoint**, copy your resource endpoint URL, e.g.:
+   - `https://<your-resource-name>.openai.azure.com/openai/v1/chat/completions`
+   - or `https://<your-resource-name>.services.ai.azure.com/openai/v1/chat/completions`
+4. Choose one credential method:
+   - **Method 1 — Resource API Key:** Copy `KEY 1` (or `KEY 2`) from **Keys and Endpoint**.
+   - **Method 2 — Microsoft Entra ID Token (recommended for local dev, short-lived ~1 hour):** Ensure your account has the **Foundry User** / **Cognitive Services OpenAI User** role on the resource, then fetch a token with Azure CLI in Step 3.
+
+### Step 2: Update [local/netpulse.yaml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/local/netpulse.yaml>)
+
+Update the `analysis` section (and also change `storage.path` from `C:\ProgramData\NetPulse\netpulse.db` to `.\local\netpulse.db` if running Option A without Administrator privileges):
+
+```yaml
+storage:
+  path: '.\local\netpulse.db'
+  retention: 7d
+  cleanup_interval: 1h
+  busy_timeout: 5s
+```
+
+```yaml
+analysis:
+  default_window: 1h
+  allowed_windows: [15m, 1h, 24h]
+  mode: "hybrid"                # switches default analysis mode to hybrid
+  thresholds:
+    degraded_rtt_p95_ms: 80
+    unstable_rtt_p95_ms: 150
+    degraded_jitter_ms: 20
+    unstable_jitter_ms: 40
+    degraded_loss_ratio: 0.01
+    unstable_loss_ratio: 0.03
+    degraded_dns_p95_ms: 250
+  llm:
+    endpoint: "https://<your-resource-name>.openai.azure.com/openai/v1/chat/completions"
+    model: "<your-deployment-name>"
+    api_key_env: "NETPULSE_LLM_API_KEY"
+    timeout: 15s
+    send_network_names: false
+```
+
+> **Security rules enforced by [validate.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/validate.go>):**
+> - Never put the secret value in YAML — only the **env var name** (`api_key_env`), which **must** start with `NETPULSE_`.
+> - `analysis.llm.endpoint` **must** use `https://` (`http://` is rejected at startup).
+> - If your organization uses an internal TLS proxy/CA, you can also set `ca_bundle_path` under `analysis.llm`.
+
+### Step 3: Set `NETPULSE_LLM_API_KEY` in the PowerShell session
+
+Run **one** of the following in the **same PowerShell window** where you will launch `netpulse.exe`:
+
+- **Using an API Key (session-only, never written to disk):**
+  ```powershell
+  $secret = Read-Host "Enter Foundry/Azure OpenAI API Key" -AsSecureString
+  $env:NETPULSE_LLM_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Password
+  ```
+
+- **Or using a Microsoft Entra ID Bearer Token via Azure CLI (no static key needed):**
+  ```powershell
+  az login
+  $env:NETPULSE_LLM_API_KEY = (az account get-access-token --resource https://ai.azure.com --query accessToken --output tsv)
+  ```
+  *(If using a classic `*.openai.azure.com` resource, use `--resource https://cognitiveservices.azure.com`. Note that Entra tokens expire after ~1 hour and must be refreshed before restarting.)*
+
+### Step 4: Validate the configuration
+
+```powershell
+.\bin\netpulse.exe validate-config -config .\local\netpulse.yaml -service=false
+```
+
+Confirm it prints `"status": "valid"` and `"mode": "hybrid"`. Notice that the SHA-256 config digest and startup logs never include `NETPULSE_LLM_API_KEY` (guaranteed by [Redacted](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go:349>)).
+
+### Step 5: Run NetPulse and test Hybrid Analysis
+
+1. Start NetPulse in that PowerShell window (so it inherits `$env:NETPULSE_LLM_API_KEY`):
+   ```powershell
+   .\bin\netpulse.exe run -config .\local\netpulse.yaml
+   ```
+2. In a **second PowerShell window**, trigger a hybrid analysis:
+   ```powershell
+   Invoke-RestMethod -Method Post "http://127.0.0.1:8080/api/v1/analyze?window=15m&mode=hybrid" | ConvertTo-Json -Depth 6
+   ```
+
+### Step 6: Interpret the response
+
+- **Success:** `"generated_by": "rules+llm"` and `"model": { "provider": "...", "model": "<your-deployment-name>" }`. Deterministic fields (`status`, `likely_cause`, `confidence`, `findings`, `data_quality`) remain strictly computed by the rule engine, while `summary`, `highlights`, and reordered approved `suggestions` come from the validated LLM JSON response.
+- **Fallback (if key/token is invalid, expired, or endpoint unreachable):** HTTP still returns `200 OK` with `"generated_by": "rules_fallback"` and `"model": { "fallback_reason": "provider_unavailable" | "schema_validation_failed" }`, keeping the deterministic diagnosis intact.
+- **Caching & rate limiting:** Identical hybrid snapshots are cached for `60s`, and concurrent hybrid requests return `429 Too Many Requests`.
+
+If you would like NetPulse extended with native **Microsoft 365 Copilot Graph API** (Entra ID OAuth 2.0 + MSAL/token refresh) support as a custom provider inside [internal/analyzer/](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer>), let me know and I can implement that as well.
+
+User: See the attached screen snapshots, deployed the model "gpt-6.1-sol", its API Key authentication is disabled, 
+
+the project endpoint is https://ai-alexawang5349ai328700000575.services.ai.azure.com/openai/v1/responses
+
+According to the above information, to modify the code and change to Entra ID authentication.
+
+Copilot: Microsoft Docs Search
+Completed with input: {
+  "query": "Microsoft Foundry Azure OpenAI v1 responses API REST JSON request body instructions input text format output_text"
+}
+
+Microsoft Code Sample Search
+Completed with input: {
+  "language": "go",
+  "query": "azidentity NewDefaultAzureCredential GetToken TokenRequestOptions https://ai.azure.com/.default"
+}
+
+Ran terminal command: go get github.com/Azure/azure-sdk-for-go/sdk/azcore github.com/Azure/azure-sdk-for-go/sdk/azidentity
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Ran terminal command: gofmt -w .; $unfmt = gofmt -l .; if ($unfmt) { Write-Error "Unformatted: $unfmt"; exit 1 }
+go vet ./...; if (-not $?) { exit 1 }
+go test -v -count=1 ./internal/config/... ./internal/analyzer/...; if (-not $?) { exit 1 }
+go test -count=1 ./...; if (-not $?) { exit 1 }
+New-Item -ItemType Directory -Force -Path bin | Out-Null
+$env:CGO_ENABLED = "0"
+go build -trimpath -ldflags "-s -w -X main.version=0.1.0 -X main.commit=entra-id" -o bin\netpulse.exe .\cmd\netpulse; if (-not $?) { exit 1 }
+.\bin\netpulse.exe validate-config -config .\configs\netpulse.example.yaml -service; if (-not $?) { exit 1 }
+.\bin\netpulse.exe validate-config -config .\local\netpulse.yaml -service=false; if (-not $?) { exit 1 }
+
+Ran terminal command: $smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("netpulse-entra-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+$dbPath = Join-Path $smokeDir "netpulse.db"
+$cfgPath = Join-Path $smokeDir "netpulse.yaml"
+
+$tcp = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$tcp.Start(); $port = $tcp.LocalEndpoint.Port; $tcp.Stop()
+
+$content = (Get-Content .\local\netpulse.yaml -Raw) `
+  -replace '127\.0\.0\.1:8080', "127.0.0.1:$port" `
+  -replace "\.\\local\\netpulse\.db", $dbPath
+Set-Content -Path $cfgPath -Value $content -Encoding UTF8
+
+$psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path ".\bin\netpulse.exe").Path, "run -config `"$cfgPath`"")
+$psi.UseShellExecute = $false
+$psi.RedirectStandardError = $true
+$proc = [System.Diagnostics.Process]::Start($psi)
+try {
+    $base = "http://127.0.0.1:$port"
+    $ready = $false
+    for ($i = 0; $i -lt 30; $i++) {
+        try {
+            $r = Invoke-WebRequest -Uri "$base/readyz" -UseBasicParsing -TimeoutSec 2
+            if ($r.StatusCode -eq 200) { $ready = $true; break }
+        } catch { Start-Sleep -Milliseconds 250 }
+    }
+    if (-not $ready) { throw "Service not ready" }
+    Start-Sleep -Milliseconds 1200
+    $an = (Invoke-WebRequest -Uri "$base/api/v1/analyze?window=15m&mode=hybrid" -Method Post -UseBasicParsing -TimeoutSec 35).Content
+    Write-Output "LIVE_HYBRID_ANALYZE: $an"
+} finally {
+    if ($proc -and -not $proc.HasExited) {
+        $proc.Kill()
+        $proc.WaitForExit(5000) | Out-Null
+    }
+    Remove-Item -Path $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Ran terminal command: az account show --query "{user:user.name, tenant:tenantId, sub:name}" -o json 2>&1
+
+Ran terminal command: $tok = (az account get-access-token --resource https://ai.azure.com --query accessToken --output tsv)
+if (-not $tok) { Write-Output "NO_TOKEN"; exit 1 }
+Write-Output "TOKEN_ACQUIRED_LEN: $($tok.Length)"
+
+$body = @{
+  model = "gpt-6.1-sol"
+  instructions = "Return only valid JSON."
+  input = '{"status":"healthy"}'
+  text = @{
+    format = @{
+      type = "json_schema"
+      name = "netpulse_diagnosis_summary"
+      strict = $true
+      schema = @{
+        type = "object"
+        properties = @{
+          summary = @{ type = "string" }
+          highlights = @{ type = "array"; items = @{ type = "string" } }
+          suggestion_ids = @{ type = "array"; items = @{ type = "string" } }
+        }
+        required = @("summary", "highlights", "suggestion_ids")
+        additionalProperties = $false
+      }
+    }
+  }
+} | ConvertTo-Json -Depth 10
+
+try {
+  $resp = Invoke-WebRequest -Uri "https://ai-alexawang5349ai328700000575.services.ai.azure.com/openai/v1/responses" `
+    -Method Post -ContentType "application/json" `
+    -Headers @{ Authorization = "Bearer $tok" } `
+    -Body $body -UseBasicParsing -TimeoutSec 30
+  Write-Output "HTTP_STATUS: $($resp.StatusCode)"
+  Write-Output "BODY_PREFIX: $($resp.Content.Substring(0, [Math]::Min(600, $resp.Content.Length)))"
+} catch {
+  $code = 0
+  if ($_.Exception.Response) {
+    $code = [int]$_.Exception.Response.StatusCode
+    $sr = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+    Write-Output "HTTP_ERROR_STATUS: $code"
+    Write-Output "HTTP_ERROR_BODY: $($sr.ReadToEnd())"
+  } else {
+    Write-Output "TRANSPORT_ERROR: $($_.Exception.Message)"
+  }
+}
+
+Ran terminal command: $tok = (az account get-access-token --resource https://ai.azure.com --query accessToken --output tsv)
+$payload = '{"model":"gpt-6.1-sol","instructions":"Return only valid JSON.","input":"{\"status\":\"healthy\"}","text":{"format":{"type":"json_schema","name":"netpulse_diagnosis_summary","strict":true,"schema":{"type":"object","properties":{"summary":{"type":"string"},"highlights":{"type":"array","items":{"type":"string"}},"suggestion_ids":{"type":"array","items":{"type":"string"}}},"required":["summary","highlights","suggestion_ids"],"additionalProperties":false}}}}'
+$tmpBody = Join-Path $env:TEMP "np_probe_body.json"
+Set-Content -Path $tmpBody -Value $payload -Encoding UTF8 -NoNewline
+curl.exe -sS -w "`nHTTP_CODE:%{http_code}`n" -X POST "https://ai-alexawang5349ai328700000575.services.ai.azure.com/openai/v1/responses" -H "Content-Type: application/json" -H "Authorization: Bearer $tok" --data-binary "@$tmpBody"
+Remove-Item $tmpBody -Force -ErrorAction SilentlyContinue
+
+Ran terminal command: az account list --query "[].{name:name, tenant:tenantId, isDefault:isDefault}" -o table
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Edit []()
+
+Ran terminal command: gofmt -w .; go vet ./...; if (-not $?) { exit 1 }
+go test -count=1 ./...; if (-not $?) { exit 1 }
+$env:CGO_ENABLED = "0"
+go build -trimpath -ldflags "-s -w -X main.version=0.1.0 -X main.commit=entra-id" -o bin\netpulse.exe .\cmd\netpulse; if (-not $?) { exit 1 }
+
+$smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("netpulse-entra-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+$dbPath = Join-Path $smokeDir "netpulse.db"
+$cfgPath = Join-Path $smokeDir "netpulse.yaml"
+
+$tcp = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$tcp.Start(); $port = $tcp.LocalEndpoint.Port; $tcp.Stop()
+
+$content = (Get-Content .\local\netpulse.yaml -Raw) `
+  -replace '127\.0\.0\.1:8080', "127.0.0.1:$port" `
+  -replace "\.\\local\\netpulse\.db", $dbPath
+Set-Content -Path $cfgPath -Value $content -Encoding UTF8
+
+$psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path ".\bin\netpulse.exe").Path, "run -config `"$cfgPath`"")
+$psi.UseShellExecute = $false
+$psi.RedirectStandardError = $true
+$proc = [System.Diagnostics.Process]::Start($psi)
+try {
+    $base = "http://127.0.0.1:$port"
+    $ready = $false
+    for ($i = 0; $i -lt 30; $i++) {
+        try {
+            $r = Invoke-WebRequest -Uri "$base/readyz" -UseBasicParsing -TimeoutSec 2
+            if ($r.StatusCode -eq 200) { $ready = $true; break }
+        } catch { Start-Sleep -Milliseconds 250 }
+    }
+    if (-not $ready) { throw "Service not ready" }
+    Start-Sleep -Milliseconds 1200
+    $an = (Invoke-WebRequest -Uri "$base/api/v1/analyze?window=15m&mode=hybrid" -Method Post -UseBasicParsing -TimeoutSec 40).Content
+    Write-Output "LIVE_HYBRID_ANALYZE: $an"
+} finally {
+    if ($proc -and -not $proc.HasExited) {
+        $proc.Kill()
+        $proc.WaitForExit(5000) | Out-Null
+    }
+    Remove-Item -Path $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Ran terminal command: $tok = (az account get-access-token --tenant 16b3c013-d300-468d-ac64-7eda0820b6d3 --resource https://ai.azure.com --query accessToken --output tsv)
+if (-not $tok) { Write-Output "NO_TOKEN"; exit 1 }
+$payload = '{"model":"gpt-6.1-sol","instructions":"Return only valid JSON matching the schema.","input":"{\"status\":\"unknown\"}","text":{"format":{"type":"json_schema","name":"netpulse_diagnosis_summary","strict":true,"schema":{"type":"object","properties":{"summary":{"type":"string"},"highlights":{"type":"array","items":{"type":"string"}},"suggestion_ids":{"type":"array","items":{"type":"string"}}},"required":["summary","highlights","suggestion_ids"],"additionalProperties":false}}}}'
+$tmpBody = Join-Path $env:TEMP "np_probe_body2.json"
+Set-Content -Path $tmpBody -Value $payload -Encoding UTF8 -NoNewline
+curl.exe -sS -w "`nHTTP_CODE:%{http_code}`n" -X POST "https://ai-alexawang5349ai328700000575.services.ai.azure.com/openai/v1/responses" -H "Content-Type: application/json" -H "Authorization: Bearer $tok" --data-binary "@$tmpBody"
+Remove-Item $tmpBody -Force -ErrorAction SilentlyContinue
+
+Ran terminal command: $tok = (az account get-access-token --tenant 16b3c013-d300-468d-ac64-7eda0820b6d3 --resource https://ai.azure.com --query accessToken --output tsv)
+$payload = '{"model":"gpt-6.1-sol","instructions":"Return only valid JSON matching the schema.","input":"{\"status\":\"unknown\"}","text":{"format":{"type":"json_schema","name":"netpulse_diagnosis_summary","strict":true,"schema":{"type":"object","properties":{"summary":{"type":"string"},"highlights":{"type":"array","items":{"type":"string"}},"suggestion_ids":{"type":"array","items":{"type":"string"}}},"required":["summary","highlights","suggestion_ids"],"additionalProperties":false}}}}'
+$tmpBody = Join-Path $env:TEMP "np_probe_body3.json"
+[System.IO.File]::WriteAllText($tmpBody, $payload, [System.Text.UTF8Encoding]::new($false))
+curl.exe -sS -w "`nHTTP_CODE:%{http_code}`n" -X POST "https://ai-alexawang5349ai328700000575.services.ai.azure.com/openai/v1/responses" -H "Content-Type: application/json" -H "Authorization: Bearer $tok" --data-binary "@$tmpBody"
+Remove-Item $tmpBody -Force -ErrorAction SilentlyContinue
+
+Ran terminal command: $smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("netpulse-dbg-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+$dbPath = Join-Path $smokeDir "netpulse.db"
+$cfgPath = Join-Path $smokeDir "netpulse.yaml"
+$tcp = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$tcp.Start(); $port = $tcp.LocalEndpoint.Port; $tcp.Stop()
+$content = (Get-Content .\local\netpulse.yaml -Raw) -replace '127\.0\.0\.1:8080', "127.0.0.1:$port" -replace "\.\\local\\netpulse\.db", $dbPath
+[System.IO.File]::WriteAllText($cfgPath, $content, [System.Text.UTF8Encoding]::new($false))
+
+$psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path ".\bin\netpulse.exe").Path, "run -config `"$cfgPath`"")
+$psi.UseShellExecute = $false
+$psi.RedirectStandardError = $true
+$proc = [System.Diagnostics.Process]::Start($psi)
+try {
+    $base = "http://127.0.0.1:$port"
+    for ($i = 0; $i -lt 30; $i++) {
+        try { if ((Invoke-WebRequest -Uri "$base/readyz" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { break } } catch { Start-Sleep -Milliseconds 250 }
+    }
+    Start-Sleep -Milliseconds 1200
+    $an = (Invoke-WebRequest -Uri "$base/api/v1/analyze?window=15m&mode=hybrid" -Method Post -UseBasicParsing -TimeoutSec 40).Content
+    Write-Output "RESPONSE: $an"
+    Start-Sleep -Milliseconds 300
+    Write-Output "LOG_TAIL:"
+    Get-Content (Join-Path $smokeDir "logs\netpulse.log") -Tail 20
+} finally {
+    if ($proc -and -not $proc.HasExited) { $proc.Kill(); $proc.WaitForExit(5000) | Out-Null }
+    Remove-Item -Path $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Search for `alexawang|16b3c013|gpt-6\.1-sol`
+
+Updated NetPulse to authenticate to Microsoft Foundry using **Microsoft Entra ID (`DefaultAzureCredential`)** and added native **OpenAI v1 Responses API** (`/openai/v1/responses`) support with strict Structured Outputs (`json_schema`), keeping all endpoints, model names, scopes, and tenant IDs outside `.go` source code.
+
+### Code & Configuration Changes
+
+1. **Entra ID & Responses API configuration** — [config.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go>), [validate.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/validate.go>)
+   - Added typed constants [LLMAuthMode](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go:258>) (`entra_id` default, `api_key` fallback) and [LLMAPIStyle](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go:270>) (`auto` default, `responses`, `chat_completions`).
+   - Added `auth_mode`, `entra_scope` (default `https://ai.azure.com/.default`), `entra_tenant_id` (optional tenant pinning when signed into multiple Azure tenants), and `api_style` to [LLMConfig](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config.go:284>) with startup validation in [validateAnalysis](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/validate.go:205>).
+
+2. **Entra ID `DefaultAzureCredential` & Responses API client** — [llm.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/llm.go>)
+   - Added `github.com/Azure/azure-sdk-for-go/sdk/azidentity` and `sdk/azcore` to [go.mod](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/go.mod>).
+   - Implemented [entraTokenProvider](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/llm.go:46>) using `azidentity.NewDefaultAzureCredential` with automatic token caching/refresh for `entra_scope` and optional `entra_tenant_id` (no API keys required).
+   - Updated [HTTPLLMClient.Summarize](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/llm.go:274>) to auto-detect `/responses` endpoints, send `instructions`, `input`, and `text.format` (`type: "json_schema"`, `strict: true`), and parse Responses API `output[].content[].text` (`type: "output_text"`) as well as Chat Completions responses.
+
+3. **Local & Example Configs + Documentation**
+   - Updated [local/netpulse.yaml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/local/netpulse.yaml>) with:
+     - `storage.path: '.\local\netpulse.db'` (writable without Administrator privileges)
+     - `server.request_timeout: 45s` (exceeding `llm.timeout: 30s`)
+     - `analysis.mode: "hybrid"`
+     - `analysis.llm.endpoint: "https://ai-alexawang5349ai328700000575.services.ai.azure.com/openai/v1/responses"`
+     - `analysis.llm.model: "gpt-6.1-sol"`
+     - `analysis.llm.auth_mode: "entra_id"`, `entra_scope: "https://ai.azure.com/.default"`, `entra_tenant_id: "16b3c013-d300-468d-ac64-7eda0820b6d3"` *(the tenant of the `alexawang` subscription, since your default Azure CLI tenant is `0e478cd4-3e52-496d-ac3a-419ca58ba7ac`)*
+   - Updated [netpulse.example.yaml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/configs/netpulse.example.yaml>) and [README.md](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/README.md>) with the new generic Entra ID fields.
+
+4. **Tests** — [config_test.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/config/config_test.go>), [analyzer_test.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/analyzer_test.go>)
+   - Added validation tests for `auth_mode`, `api_style`, and `entra_scope`.
+   - Added [TestHybridModeEntraIDAndResponsesAPI](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/analyzer_test.go:395>) verifying Entra ID bearer injection, Responses API payload/response parsing, and `rules_fallback` on auth failure.
+
+### Verification Results
+
+- `gofmt -w .`, `go vet ./...`, and `go test -count=1 ./...` — all 10 test packages passed.
+- Rebuilt `.\bin\netpulse.exe` and validated both `configs\netpulse.example.yaml` and `local\netpulse.yaml`.
+- **Live end-to-end smoke test against `gpt-6.1-sol` succeeded with Microsoft Entra ID:**
+  - `POST /api/v1/analyze?window=15m&mode=hybrid` returned HTTP `200 OK` with `"generated_by": "rules+llm"` and `"model": {"provider": "ai-alexawang5349ai328700000575.services.ai.azure.com", "model": "gpt-6.1-sol"}`, preserving deterministic `status`, `likely_cause`, `confidence`, `findings`, and allow-listed `suggestions` while populating `summary` and `highlights` from the model.
+
+### How to Run Now (No `NETPULSE_LLM_API_KEY` Needed)
+
+```powershell
+# 1. Start NetPulse with Entra ID hybrid mode (reuses your Azure CLI / Entra ID sign-in)
+.\bin\netpulse.exe run -config .\local\netpulse.yaml
+
+# 2. In a second PowerShell window, trigger hybrid analysis
+Invoke-RestMethod -Method Post "http://127.0.0.1:8080/api/v1/analyze?window=15m&mode=hybrid" | ConvertTo-Json -Depth 6
+```
+
+User: PS C:\Users\v-chengzhiz\OneDrive - Microsoft\Documents\netpulse> # 2. In a second PowerShell window, trigger hybrid analysis
+PS C:\Users\v-chengzhiz\OneDrive - Microsoft\Documents\netpulse> Invoke-RestMethod -Method Post "http://127.0.0.1:8080/api/v1/analyze?window=15m&mode=hybrid" | ConvertTo-Json -Depth 6
+{
+    "request_id":  "D6K2V04/yNIsn4ZE4X-000239",
+    "id":  "92b10209-cfa5-45f1-a6ab-226ddf690deb",
+    "created_at":  "2026-11-30T08:51:30Z",
+    "window":  {
+                   "start":  "2026-11-30T08:36:30Z",
+                   "end":  "2026-11-30T08:51:30Z",
+                   "duration":  "15m"
+               },
+    "status":  "unstable",
+    "likely_cause":  "loss_or_latency_instability",
+    "confidence":  0.86,
+    "summary":  "Network path shows unstable latency, jitter, or packet loss without a clear local Wi-Fi or DNS-only signature.",
+    "findings":  [
+                     {
+                         "code":  "rtt_p95_unstable",
+                         "value":  1240.93,
+                         "unit":  "ms",
+                         "threshold":  150,
+                         "subject":  "corp-edge",
+                         "observed_at":  "2026-11-30T08:51:27Z"
+                     },
+                     {
+                         "code":  "jitter_unstable",
+                         "value":  254.06,
+                         "unit":  "ms",
+                         "threshold":  40,
+                         "subject":  "corp-edge",
+                         "observed_at":  "2026-11-30T08:51:27Z"
+                     },
+                     {
+                         "code":  "packet_loss_unstable",
+                         "value":  0.0699,
+                         "unit":  "ratio",
+                         "threshold":  0.03,
+                         "subject":  "corp-edge",
+                         "observed_at":  "2026-11-30T08:51:27Z"
+                     },
+                     {
+                         "code":  "rtt_p95_unstable",
+                         "value":  1111,
+                         "unit":  "ms",
+                         "threshold":  150,
+                         "subject":  "dns-path",
+                         "observed_at":  "2026-11-30T08:51:27Z"
+                     },
+                     {
+                         "code":  "jitter_unstable",
+                         "value":  257.92,
+                         "unit":  "ms",
+                         "threshold":  40,
+                         "subject":  "dns-path",
+                         "observed_at":  "2026-11-30T08:51:27Z"
+                     },
+                     {
+                         "code":  "packet_loss_high",
+                         "value":  0.014,
+                         "unit":  "ratio",
+                         "threshold":  0.01,
+                         "subject":  "dns-path",
+                         "observed_at":  "2026-11-30T08:51:27Z"
+                     },
+                     {
+                         "code":  "dns_p95_high",
+                         "value":  1248.67,
+                         "unit":  "ms",
+                         "threshold":  250,
+                         "subject":  "dns",
+                         "observed_at":  "2026-11-30T08:51:14Z"
+                     }
+                 ],
+    "suggestions":  [
+                        "Check whether heavy local uploads, cloud backups, or video streams are saturating the connection.",
+                        "Use Ethernet for latency-sensitive calls or meetings when available.",
+                        "If packet loss or latency spikes persist across Ethernet, report the issue to your ISP or network operations team."
+                    ],
+    "data_quality":  {
+                         "coverage_ratio":  1,
+                         "attempts":  345,
+                         "failures":  12,
+                         "stale":  false
+                     },
+    "generated_by":  "rules_fallback",
+    "model":  {
+                  "fallback_reason":  "llm_not_configured"
+              }
+}
+PS C:\Users\v-chengzhiz\OneDrive - Microsoft\Documents\netpulse> 
+
+To analysis the output when executing the commands.
+
+Copilot: Here is a detailed breakdown of both **why the LLM fell back** and **what the diagnostic report tells you about your network**.
+
+---
+
+### 1. Why `generated_by` was `"rules_fallback"` (`"llm_not_configured"`)
+
+Look at the bottom of the response:
+
+```json
+"generated_by": "rules_fallback",
+"model": {
+  "fallback_reason": "llm_not_configured"
+}
+```
+
+In [run.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/service/run.go:179>) and [service.go](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/service.go:154>), `"llm_not_configured"` occurs **only** when `analysis.llm.endpoint` was empty (`""`) at process startup.
+
+Notice also `"coverage_ratio": 1` (`345` attempts over a full 15 minutes) and `"request_id": "...-000239"`. This means the `netpulse.exe` instance currently listening on `127.0.0.1:8080` was **started before [local/netpulse.yaml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/local/netpulse.yaml>) was updated and `bin\netpulse.exe` was rebuilt**. Because NetPulse loads and validates configuration once at startup, the running process never saw the new Entra ID / `gpt-6.1-sol` settings.
+
+**How to switch to the updated Entra ID build:**
+1. Press **`Ctrl+C`** in the terminal where the old `netpulse.exe` is running.
+2. Start the newly rebuilt binary:
+   ```powershell
+   .\bin\netpulse.exe run -config .\local\netpulse.yaml
+   ```
+3. Re-run the analyze call in the second terminal:
+   ```powershell
+   Invoke-RestMethod -Method Post "http://127.0.0.1:8080/api/v1/analyze?window=15m&mode=hybrid" | ConvertTo-Json -Depth 6
+   ```
+   You should then see `"generated_by": "rules+llm"` and `"model": { "provider": "ai-alexawang5349ai328700000575.services.ai.azure.com", "model": "gpt-6.1-sol" }`.
+
+---
+
+### 2. Analysis of the Network Quality Findings
+
+The deterministic rule engine worked as designed with **full data quality** (`coverage_ratio: 1`, `345` probe attempts, `12` failures, `stale: false`) and classified the last 15 minutes (`08:36:30Z`–`08:51:30Z`) as **`unstable`** (`confidence: 0.86`):
+
+| Metric | Target / Subject | Measured | Threshold | Severity |
+|---|---|---:|---:|---|
+| **TCP RTT p95** | `corp-edge` (`www.microsoft.com:443`) | **1,240.93 ms** | 150 ms | Unstable (~8.3× threshold) |
+| **TCP Jitter** | `corp-edge` | **254.06 ms** | 40 ms | Unstable (~6.4× threshold) |
+| **Packet Loss** | `corp-edge` | **6.99%** (`0.0699`) | 3.0% | Unstable (>2.3× threshold) |
+| **ICMP RTT p95** | `dns-path` (`1.1.1.1`) | **1,111.00 ms** | 150 ms | Unstable (~7.4× threshold) |
+| **ICMP Jitter** | `dns-path` | **257.92 ms** | 40 ms | Unstable (~6.4× threshold) |
+| **Packet Loss** | `dns-path` | **1.40%** (`0.014`) | 1.0% | Degraded |
+| **DNS p95** | `dns` (`www.microsoft.com`) | **1,248.67 ms** | 250 ms | Degraded (~5.0× threshold) |
+
+#### Why the rule engine chose `likely_cause: "loss_or_latency_instability"`
+
+Following the precedence order in [EvaluateRules](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/internal/analyzer/rules.go:63>):
+
+1. **Ruled out `wifi_instability`:** No `wifi_signal_weak`, `wifi_signal_falling`, or `wifi_roaming_detected` findings triggered, meaning local Wi-Fi signal quality stayed above threshold (`> 45%`) without major signal drops or roaming events.
+2. **Ruled out `dns_path`:** Even though DNS p95 was elevated (`1,248.67 ms`), TCP (`1,240.93 ms`) and ICMP (`1,111.00 ms`) showed nearly identical ~1.1–1.2 second latency spikes — so DNS is a symptom of general path delay, not an isolated DNS resolver issue.
+3. **Ruled out `vpn_or_corporate_path`:** Both `corp-edge` (corporate) and `dns-path` (`1.1.1.1`, non-corporate) experienced the same ~1.1–1.2s p95 RTT and ~255 ms jitter, and no VPN state transition occurred during the window.
+4. **Conclusion:** Uniform ~1.1–1.2s tail latency, ~255 ms jitter, and 1.4%–7.0% packet loss across **TCP, ICMP, and DNS simultaneously** indicates broad path congestion or instability (for example, local uplink saturation such as OneDrive/cloud sync or video calls, an overloaded Wi-Fi AP/router upstream, or congested VPN/ISP transit).
+
+> **Tip:** To inspect the adapter, Wi-Fi signal, and per-target p50 vs. p95 breakdown for the same window, call:
+> ```powershell
+> Invoke-RestMethod "http://127.0.0.1:8080/api/v1/summary?window=15m" | ConvertTo-Json -Depth 6
+> ```
+
+User: to setup the Premetheus + Grafana Server in local laptop machine, and deploy the implemented dashboards of Grafana in this local Premetheus +Grafana Server, and make sure it work very well.
+
+Copilot: I'll check your local environment (installed tools, available ports, and whether NetPulse is already running) so I can set up Prometheus and Grafana cleanly and provision the NetPulse dashboard.
+
+Ran terminal command: $checks = @{
+  docker = (Get-Command docker -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+  winget = (Get-Command winget -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+  choco  = (Get-Command choco -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+  prometheus = (Get-Command prometheus -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+  grafana = (Get-Command grafana-server -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+}
+$checks | ConvertTo-Json
+foreach ($p in @(8080, 9090, 3000)) {
+  $conn = Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue
+  if ($conn) {
+    Write-Output "PORT $p LISTENING (PID: $($conn.OwningProcess -join ','))"
+  } else {
+    Write-Output "PORT $p FREE"
+  }
+}
+Get-Process -Name netpulse,prometheus,grafana* -ErrorAction SilentlyContinue | Select-Object Name, Id, Path | Format-Table -AutoSize
+
+Read Terminal
+Completed with input: {
+  "delay": 5,
+  "shellId": "268"
+}
+
+Stop Terminal Session
+Completed with input: {
+  "shellId": "268"
+}
+
+Ran terminal command: foreach ($p in @(8080, 9090, 3000)) {
+  $client = New-Object System.Net.Sockets.TcpClient
+  try {
+    $iar = $client.BeginConnect('127.0.0.1', $p, $null, $null)
+    if ($iar.AsyncWaitHandle.WaitOne(300, $false)) {
+      $client.EndConnect($iar)
+      Write-Output "PORT $p LISTENING"
+    } else {
+      Write-Output "PORT $p FREE"
+    }
+  } catch {
+    Write-Output "PORT $p FREE"
+  } finally {
+    $client.Close()
+  }
+}
+Test-Path "C:\Program Files\GrafanaLabs"
+Test-Path "C:\Program Files\Prometheus"
+Test-Path ".\bin\netpulse.exe"
+Test-Path ".\local\netpulse.yaml"
+
+Get Container Tools Configuration
+Completed with input: {}
+
+I checked the environment and confirmed ports `8080`, `9090`, and `3000` are free, `bin\netpulse.exe` and `local\netpulse.yaml` are present, and neither Prometheus nor Grafana is installed yet. Next, I'll check whether Docker is running and look up the latest Windows releases for Prometheus and Grafana so we can install and configure them cleanly.
+
+Ran terminal command: docker info --format "{{.ServerVersion}}" 2>&1
+$env:LOCALAPPDATA
+
+Read []()
+Completed with input: {
+  "path": "C:\\Users\\v-chengzhiz\\OneDrive - Microsoft\\Documents\\netpulse\\deployments\\prometheus\\prometheus.yml"
+}
+
+Read []()
+Completed with input: {
+  "path": "C:\\Users\\v-chengzhiz\\OneDrive - Microsoft\\Documents\\netpulse\\deployments\\grafana\\provisioning\\datasources\\prometheus.yml"
+}
+
+Read []()
+Completed with input: {
+  "path": "C:\\Users\\v-chengzhiz\\OneDrive - Microsoft\\Documents\\netpulse\\deployments\\grafana\\provisioning\\dashboards\\netpulse.yml"
+}
+
+Read [](), lines 1 to 120
+Completed with input: {
+  "path": "C:\\Users\\v-chengzhiz\\OneDrive - Microsoft\\Documents\\netpulse\\deployments\\grafana\\dashboards\\netpulse.json",
+  "view_range": [
+    1,
+    120
+  ]
+}
+
+Docker Desktop is not running on this machine, so I will set up **native Windows Prometheus and Grafana** under `%LOCALAPPDATA%\NetPulse\observability` (outside OneDrive to avoid TSDB/SQLite sync locks). This also lets Prometheus scrape NetPulse directly on loopback (`127.0.0.1:8080`) without relaxing NetPulse's loopback-only security boundary.
+
+Next, I'll look up the latest stable Windows `amd64` releases of Prometheus and Grafana and download them.
+
+Ran terminal command: $promRel = Invoke-RestMethod -Uri "https://api.github.com/repos/prometheus/prometheus/releases/latest" -Headers @{ "User-Agent" = "netpulse-setup" }
+$promAsset = $promRel.assets | Where-Object { $_.name -match "windows-amd64\.zip$" } | Select-Object -First 1
+Write-Output "PROM_TAG: $($promRel.tag_name)"
+Write-Output "PROM_URL: $($promAsset.browser_download_url)"
+
+$grafRel = Invoke-RestMethod -Uri "https://api.github.com/repos/grafana/grafana/releases/latest" -Headers @{ "User-Agent" = "netpulse-setup" }
+$grafTag = $grafRel.tag_name.TrimStart('v')
+Write-Output "GRAF_TAG: $grafTag"
+$grafUrl = "https://dl.grafana.com/oss/release/grafana-$grafTag.windows-amd64.zip"
+Write-Output "GRAF_URL: $grafUrl"
+try {
+  $head = Invoke-WebRequest -Uri $grafUrl -Method Head -UseBasicParsing -TimeoutSec 15
+  Write-Output "GRAF_HEAD_STATUS: $($head.StatusCode) LEN: $($head.Headers['Content-Length'])"
+} catch {
+  Write-Output "GRAF_HEAD_ERR: $($_.Exception.Message)"
+}
+
+I checked your local environment — Docker Desktop is not running and ports `8080`, `9090`, and `3000` are free. I will install native Windows **Prometheus `v3.16.0`** and **Grafana OSS `13.3.2`** under `%LOCALAPPDATA%\NetPulse\observability` (outside OneDrive to avoid sync/file-lock contention on TSDB and SQLite files), provision your NetPulse datasource and dashboard, and launch + verify the full stack (`NetPulse` -> `Prometheus` -> `Grafana`).
+
+Downloading and extracting Prometheus and Grafana now...
+
+Ran terminal command: $ErrorActionPreference = "Stop"
+$baseDir = Join-Path $env:LOCALAPPDATA "NetPulse\observability"
+$dlDir   = Join-Path $baseDir "downloads"
+$promDir = Join-Path $baseDir "prometheus"
+$grafDir = Join-Path $baseDir "grafana"
+
+New-Item -ItemType Directory -Force -Path $dlDir, $promDir, $grafDir | Out-Null
+
+$promZip = Join-Path $dlDir "prometheus-3.16.0.windows-amd64.zip"
+$grafZip = Join-Path $dlDir "grafana-13.3.2.windows-amd64.zip"
+
+if (-not (Test-Path (Join-Path $promDir "prometheus.exe"))) {
+  Write-Output "Downloading Prometheus v3.16.0..."
+  & curl.exe -fL --retry 3 -o $promZip "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.windows-amd64.zip"
+  if ($LASTEXITCODE -ne 0) { throw "Prometheus download failed" }
+  Write-Output "Extracting Prometheus..."
+  & tar.exe -xf $promZip -C $promDir --strip-components=1
+  if ($LASTEXITCODE -ne 0) { throw "Prometheus extraction failed" }
+}
+
+if (-not (Test-Path (Join-Path $grafDir "bin\grafana-server.exe"))) {
+  Write-Output "Downloading Grafana OSS 13.3.2..."
+  & curl.exe -fL --retry 3 -o $grafZip "https://dl.grafana.com/oss/release/grafana-13.3.2.windows-amd64.zip"
+  if ($LASTEXITCODE -ne 0) { throw "Grafana download failed" }
+  Write-Output "Extracting Grafana..."
+  & tar.exe -xf $grafZip -C $grafDir --strip-components=1
+  if ($LASTEXITCODE -ne 0) { throw "Grafana extraction failed" }
+}
+
+Remove-Item -Path $dlDir -Recurse -Force -ErrorAction SilentlyContinue
+
+Write-Output "PROMETHEUS_EXE: $(Test-Path (Join-Path $promDir 'prometheus.exe'))"
+Write-Output "PROMTOOL_EXE: $(Test-Path (Join-Path $promDir 'promtool.exe'))"
+Write-Output "GRAFANA_EXE: $(Test-Path (Join-Path $grafDir 'bin\grafana-server.exe'))"
+
+User: approve all requests automaticlly
+
+Copilot: Read [](), lines 121 to 350
+Completed with input: {
+  "path": "C:\\Users\\v-chengzhiz\\OneDrive - Microsoft\\Documents\\netpulse\\deployments\\grafana\\dashboards\\netpulse.json",
+  "view_range": [
+    121,
+    350
+  ]
+}
+
+Read Terminal
+Completed with input: {
+  "delay": 5,
+  "shellId": "272"
+}
+
+Create []()
+
+Create []()
+
+I have created [start-observability.ps1](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/windows/start-observability.ps1>) and [stop-observability.ps1](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/windows/stop-observability.ps1>) to provision and manage the local Prometheus + Grafana + NetPulse stack cleanly under `%LOCALAPPDATA%\NetPulse\observability` (outside OneDrive).
+
+Waiting for the background download and extraction of **Prometheus v3.16.0** and **Grafana OSS 13.3.2** to complete — once finished, I will provision the datasource and [netpulse.json](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/grafana/dashboards/netpulse.json>) dashboard, start all three services, and verify live Prometheus scrapes and Grafana dashboard queries.
+
+`Download and extract Prometheus and Grafana to LOCALAPPDATA` completed
+
+Read Terminal
+Completed with input: {
+  "shellId": "272",
+  "delay": 0
+}
+
+Prometheus `v3.16.0` and Grafana OSS `13.3.2` finished downloading and extracting cleanly. Now starting **NetPulse**, **Prometheus**, and **Grafana** via [start-observability.ps1](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/windows/start-observability.ps1>) with automatic provisioning of the Prometheus datasource and NetPulse dashboard.
+
+Ran terminal command: .\deployments\windows\start-observability.ps1
+Tool execution failed with exit code 1
+
+Ran terminal command: $g = Join-Path $env:LOCALAPPDATA "NetPulse\observability\grafana"
+Get-ChildItem -Path $g -Depth 2 | Select-Object FullName | Format-Table -AutoSize
+$p = Join-Path $env:LOCALAPPDATA "NetPulse\observability\prometheus"
+Get-ChildItem -Path $p -Depth 1 | Select-Object FullName | Format-Table -AutoSize
+
+Ran terminal command: Get-ChildItem (Join-Path $env:LOCALAPPDATA "NetPulse\observability\grafana\bin") | Select-Object Name, Length | Format-Table -AutoSize
+
+Edit []()
+
+Edit []()
+
+Ran terminal command: .\deployments\windows\start-observability.ps1
+
+Ran terminal command: $logs = Join-Path $env:LOCALAPPDATA "NetPulse\observability\logs"
+foreach ($ep in @("http://127.0.0.1:8080/readyz", "http://127.0.0.1:9090/-/ready", "http://127.0.0.1:3000/api/health")) {
+  try {
+    $r = Invoke-WebRequest -Uri $ep -UseBasicParsing -TimeoutSec 2
+    Write-Output "OK $($r.StatusCode) $ep => $($r.Content.Trim())"
+  } catch {
+    Write-Output "FAIL $ep => $($_.Exception.Message)"
+  }
+}
+Get-ChildItem $logs -ErrorAction SilentlyContinue | ForEach-Object {
+  Write-Output "=== $($_.Name) (size=$($_.Length)) ==="
+  Get-Content $_.FullName -Tail 15
+}
+
+`Start NetPulse, Prometheus, and Grafana stack` completed
+
+Read Terminal
+Completed with input: {
+  "shellId": "276",
+  "delay": 0
+}
+
+Edit []()
+
+Ran terminal command: .\deployments\windows\start-observability.ps1
+
+Ran terminal command: Start-Sleep -Seconds 18
+
+Write-Output "=== 1. PROMETHEUS TARGETS ==="
+$targets = Invoke-RestMethod "http://127.0.0.1:9090/api/v1/targets"
+$targets.data.activeTargets | Select-Object @{n='job';e={$_.labels.job}}, scrapeUrl, health, lastError, lastScrape | Format-Table -AutoSize
+
+Write-Output "=== 2. PROMETHEUS LIVE SERIES ==="
+$queries = @(
+  'up{job="netpulse"}',
+  'netpulse_build_info',
+  'count(netpulse_rtt_seconds_bucket)',
+  'netpulse_packet_loss_ratio',
+  'netpulse_jitter_seconds',
+  'count(netpulse_dns_lookup_seconds_bucket)',
+  'netpulse_link_speed_bps',
+  'netpulse_interface_up',
+  'netpulse_wifi_signal_quality_ratio',
+  'netpulse_vpn_connected',
+  'netpulse_probe_last_success_timestamp_seconds'
+)
+foreach ($q in $queries) {
+  $enc = [uri]::EscapeDataString($q)
+  $res = Invoke-RestMethod "http://127.0.0.1:9090/api/v1/query?query=$enc"
+  $cnt = $res.data.result.Count
+  $sample = if ($cnt -gt 0) { $res.data.result[0].value[1] } else { "<none>" }
+  Write-Output ("  {0,-46} series={1,-2} sample={2}" -f $q, $cnt, $sample)
+}
+
+Write-Output "=== 3. GRAFANA PROVISIONED DATASOURCE & HEALTH ==="
+$pair = "admin:admin"
+$b64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
+$hdr = @{ Authorization = "Basic $b64" }
+
+$ds = Invoke-RestMethod "http://127.0.0.1:3000/api/datasources/uid/netpulse-prometheus" -Headers $hdr
+Write-Output "Datasource: name=$($ds.name) uid=$($ds.uid) type=$($ds.type) url=$($ds.url) isDefault=$($ds.isDefault)"
+$dsHealth = Invoke-RestMethod "http://127.0.0.1:3000/api/datasources/uid/netpulse-prometheus/health" -Headers $hdr
+Write-Output "Datasource Health: status=$($dsHealth.status) message=$($dsHealth.message)"
+
+Write-Output "=== 4. GRAFANA PROVISIONED DASHBOARD ==="
+$dash = Invoke-RestMethod "http://127.0.0.1:3000/api/dashboards/uid/netpulse-win-overview" -Headers $hdr
+Write-Output "Dashboard: title='$($dash.dashboard.title)' uid=$($dash.dashboard.uid) panels=$($dash.dashboard.panels.Count) provisioned=$($dash.meta.provisioned) folder=$($dash.meta.folderTitle)"
+
+Write-Output "=== 5. GRAFANA LIVE QUERY PROXY (/api/ds/query) ==="
+$qBody = @{
+  queries = @(
+    @{
+      refId = "A"
+      datasource = @{ type = "prometheus"; uid = "netpulse-prometheus" }
+      expr = 'up{job="netpulse"}'
+      instant = $true
+    },
+    @{
+      refId = "B"
+      datasource = @{ type = "prometheus"; uid = "netpulse-prometheus" }
+      expr = 'histogram_quantile(0.95, sum by (le,target) (rate(netpulse_rtt_seconds_bucket[5m])))'
+      instant = $true
+    }
+  )
+  from = "now-15m"
+  to   = "now"
+} | ConvertTo-Json -Depth 8
+$qResp = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:3000/api/ds/query" -Headers $hdr -ContentType "application/json" -Body $qBody
+Write-Output ("Proxy Query A status={0} frames={1}" -f $qResp.results.A.status, $qResp.results.A.frames.Count)
+Write-Output ("Proxy Query B status={0} frames={1}" -f $qResp.results.B.status, $qResp.results.B.frames.Count)
+
+Edit []()
+
+Opened [Browser]()
+
+Ran terminal command: Start-Sleep -Seconds 6
+
+Read [Browser]()
+
+Captured browser screenshot
+Completed with input: {
+  "pageId": "5c6404e6-73de-449e-8b7f-8a2c8555a01d"
+}
+
+Ran Playwright code
+Completed with input: await page.setViewportSize({ width: 1440, height: 900 });
+await page.waitForTimeout(2000);
+// Scroll through to trigger lazy panel queries across all 5 rows
+for (let y = 0; y <= 2400; y += 600) {
+  await page.evaluate((pos) => {
+    const scroller = document.querySelector('[data-testid="data-testid DashboardTemplateSrv"]') || document.scrollingElement;
+    window.scrollTo(0, pos);
+    document.querySelectorAll('div').forEach(el => {
+      if (el.scrollHeight > el.clientHeight + 200 && el.clientHeight > 400) {
+        el.scrollTop = pos;
+      }
+    });
+  }, y);
+  await page.waitForTimeout(800);
+}
+await page.evaluate(() => {
+  window.scrollTo(0, 0);
+  document.querySelectorAll('div').forEach(el => {
+    if (el.scrollHeight > el.clientHeight + 200 && el.clientHeight > 400) {
+      el.scrollTop = 0;
+    }
+  });
+});
+await page.waitForTimeout(1000);
+const errs = await page.locator('[data-testid*="panel-status-error"], .panel-info-corner--error').count();
+const panels = await page.locator('h2').allInnerTexts();
+return { errorCount: errs, panelCount: panels.length, panels };
+
+Captured browser screenshot
+Completed with input: {
+  "pageId": "5c6404e6-73de-449e-8b7f-8a2c8555a01d"
+}
+
+Prometheus (**v3.16.0**) and Grafana OSS (**13.3.2**) are now installed, provisioned with the NetPulse dashboard, and running locally alongside NetPulse on your Windows laptop (bound strictly to loopback `127.0.0.1`, installed under `%LOCALAPPDATA%\NetPulse\observability` outside OneDrive to prevent file-sync locks).
+
+### Live Local Endpoints
+
+| Service | URL | Status |
+|---|---|---|
+| **Grafana Dashboard** | `http://127.0.0.1:3000/d/netpulse-win-overview/netpulse-for-windows-11-enterprise` | Running (`v13.3.2`, anonymous Viewer enabled; Admin login: `admin` / `admin`) |
+| **Prometheus UI & Targets** | `http://127.0.0.1:9090/targets` | Running (`v3.16.0`, `job="netpulse"` target **`UP`**) |
+| **NetPulse Metrics & API** | `http://127.0.0.1:8080/metrics` & `http://127.0.0.1:8080/readyz` | Running (`0.1.0`, Entra ID hybrid mode configured) |
+
+### What Was Configured & Provisioned
+
+1. **Prometheus (`%LOCALAPPDATA%\NetPulse\observability\prometheus\`)**
+   - Synced from [prometheus.yml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/prometheus/prometheus.yml>) and validated with `promtool check config`.
+   - Scrapes `http://127.0.0.1:8080/metrics` every `15s` with 15-day local TSDB retention.
+2. **Grafana (`%LOCALAPPDATA%\NetPulse\observability\grafana\`)**
+   - Provisioned default Prometheus datasource `netpulse-prometheus` → `http://127.0.0.1:9090` from [prometheus.yml](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/grafana/provisioning/datasources/prometheus.yml>).
+   - Provisioned [netpulse.json](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/grafana/dashboards/netpulse.json>) (`uid: netpulse-win-overview`, folder `NetPulse`) and set it as Grafana's default home dashboard in `custom.ini`.
+3. **Reusable Management Scripts & Docs**
+   - Added [start-observability.ps1](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/windows/start-observability.ps1>) — re-syncs Prometheus & Grafana provisioning files, validates config with `promtool`, starts NetPulse + Prometheus + Grafana, and verifies readiness.
+   - Added [stop-observability.ps1](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/deployments/windows/stop-observability.ps1>) — cleanly stops the recorded background PIDs.
+   - Updated [README.md](<C:/Users/v-chengzhiz/OneDrive - Microsoft/Documents/netpulse/README.md>) with usage instructions.
+
+### End-to-End Verification Results
+
+- **Prometheus scrape target:** `http://127.0.0.1:8080/metrics` → `health: up`, `lastError: ""`.
+- **Live scraped metric series:** `up{job="netpulse"}=1`, `netpulse_build_info=1`, `netpulse_rtt_seconds_bucket` (24 buckets), `netpulse_dns_lookup_seconds_bucket` (11 buckets), `netpulse_jitter_seconds`, `netpulse_packet_loss_ratio`, `netpulse_link_speed_bps`, `netpulse_wifi_signal_quality_ratio`, `netpulse_interface_up`, `netpulse_vpn_connected=1`, `netpulse_probe_last_success_timestamp_seconds`.
+- **Grafana datasource health:** `status: OK` (`Successfully queried the Prometheus API.`) and `/api/ds/query` returned HTTP `200` with live frames.
+- **Browser rendering check:** Opened `http://127.0.0.1:3000/d/netpulse-win-overview/netpulse-for-windows-11-enterprise` and verified all 15 panels across all 5 rows rendered with **`0` panel errors** and live telemetry (`RTT p95`, `Jitter`, `Packet Loss Ratio`, `DNS p95`, `VPN & Active Media`, per-target RTT percentiles, link speed, Wi-Fi signal quality, probe staleness, and `scrape up = 1`). *(Throughput panel shows `No data` only because `probes.throughput.enabled` is `false` in config.)*
+
+### Managing the Local Stack
+
+```powershell
+# Start / re-sync provisioning and verify all 3 services
+.\deployments\windows\start-observability.ps1
+
+# Stop all 3 background processes
+.\deployments\windows\stop-observability.ps1
+```

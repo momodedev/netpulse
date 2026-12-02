@@ -58,6 +58,7 @@ func (r *Registry) SetThroughput(sample domain.Sample) {
 
 // ObserveAdapter updates interface operational status, negotiated link speeds,
 // normalized Wi-Fi signal quality, and VPN connection status using bounded labels only.
+// Previous active-interface label sets are reset so inactive adapters do not stay stuck at 1.
 func (r *Registry) ObserveAdapter(snap domain.AdapterSnapshot) {
 	iface := snap.InterfaceLabel
 	if iface == "" {
@@ -72,6 +73,8 @@ func (r *Registry) ObserveAdapter(snap domain.AdapterSnapshot) {
 	if snap.Operational {
 		upVal = 1.0
 	}
+	r.interfaceUp.Reset()
+	r.linkSpeedBps.Reset()
 	r.interfaceUp.WithLabelValues(iface, media).Set(upVal)
 	r.linkSpeedBps.WithLabelValues(iface, string(domain.LinkDirectionRx), media).Set(float64(snap.RxBps))
 	r.linkSpeedBps.WithLabelValues(iface, string(domain.LinkDirectionTx), media).Set(float64(snap.TxBps))
@@ -85,6 +88,8 @@ func (r *Registry) ObserveAdapter(snap domain.AdapterSnapshot) {
 			ratio = 1
 		}
 		r.wifiSignalRatio.WithLabelValues(iface).Set(ratio)
+	} else {
+		r.wifiSignalRatio.Reset()
 	}
 
 	r.vpnCollector.Set(snap.VPNState)
@@ -109,4 +114,9 @@ func (r *Registry) IncDropped(reason string) {
 // IncStoreWriteError increments the SQLite persistence failure counter.
 func (r *Registry) IncStoreWriteError() {
 	r.storeWriteErrors.Inc()
+}
+
+// IncStoreBatchWritten increments the successful SQLite batch persistence counter.
+func (r *Registry) IncStoreBatchWritten() {
+	r.storeBatchesWritten.Inc()
 }

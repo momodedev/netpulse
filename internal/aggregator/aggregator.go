@@ -205,6 +205,8 @@ func (a *Aggregator) run(ctx context.Context) {
 					a.metrics.IncStoreWriteError()
 				}
 				a.logger.Error("failed to persist observation batch", "error", err)
+			} else if a.metrics != nil {
+				a.metrics.IncStoreBatchWritten()
 			}
 		}
 		pending = domain.Batch{}

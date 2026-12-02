@@ -163,7 +163,20 @@
       "targets": [
         { "refId": "A", "expr": "netpulse_throughput_mbps", "legendFormat": "{{direction}}" }
       ],
-      "fieldConfig": { "defaults": { "unit": "Mbps" } }
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Mbps",
+          "noValue": "Disabled / Pending",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 15 },
+              { "color": "green", "value": 50 }
+            ]
+          }
+        }
+      }
     },
     {
       "id": 7,
@@ -172,9 +185,41 @@
       "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
       "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
       "targets": [
-        { "refId": "A", "expr": "netpulse_vpn_connected", "legendFormat": "vpn" },
+        { "refId": "A", "expr": "netpulse_vpn_connected", "legendFormat": "VPN" },
         { "refId": "B", "expr": "netpulse_interface_up", "legendFormat": "{{media}}" }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "Down", "color": "red" },
+                "1": { "text": "Up", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "VPN" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": { "text": "Off", "color": "blue" },
+                      "1": { "text": "Connected", "color": "green" }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 10,
@@ -217,7 +262,21 @@
       "targets": [
         { "refId": "A", "legendFormat": "{{target}} jitter", "expr": "netpulse_jitter_seconds" },
         { "refId": "B", "legendFormat": "{{target}} loss", "expr": "netpulse_packet_loss_ratio" }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*loss$" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 20,
@@ -243,18 +302,32 @@
           "legendFormat": "{{resolver}} {{result}}/s",
           "expr": "sum by (resolver,result) (rate(netpulse_dns_attempts_total{result!=\"success\"}[$__rate_interval]))"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*/s$" },
+            "properties": [
+              { "id": "unit", "value": "ops" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "min", "value": 0 }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 22,
       "type": "timeseries",
-      "title": "Negotiated Link Speed (bps) & Controlled Throughput",
+      "title": "Negotiated Link Speed vs Controlled Throughput",
       "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 15 },
       "targets": [
-        { "refId": "A", "legendFormat": "{{interface}} {{direction}} ({{media}})", "expr": "netpulse_link_speed_bps" },
-        { "refId": "B", "legendFormat": "throughput {{direction}}", "expr": "netpulse_throughput_mbps" }
-      ]
+        { "refId": "A", "legendFormat": "{{interface}} {{direction}} link ({{media}})", "expr": "netpulse_link_speed_bps" },
+        { "refId": "B", "legendFormat": "throughput {{direction}}", "expr": "netpulse_throughput_mbps * 1e6" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "min": 0 } }
     },
     {
       "id": 23,
@@ -284,18 +357,37 @@
       "targets": [
         { "refId": "A", "legendFormat": "{{probe}}", "expr": "time() - netpulse_probe_last_success_timestamp_seconds" }
       ],
-      "fieldConfig": { "defaults": { "unit": "s" } }
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 } }
     },
     {
       "id": 32,
       "type": "timeseries",
-      "title": "Dropped Observations & Store Write Failures",
+      "title": "Store Persistence, Drops & Write Errors",
+      "description": "0 dropped observations and 0 store write errors indicate healthy operation; store batch writes/s confirms active SQLite persistence.",
       "datasource": { "type": "prometheus", "uid": "netpulse-prometheus" },
       "gridPos": { "h": 7, "w": 8, "x": 8, "y": 24 },
       "targets": [
-        { "refId": "A", "legendFormat": "dropped ({{reason}})", "expr": "rate(netpulse_observations_dropped_total[$__rate_interval])" },
-        { "refId": "B", "legendFormat": "store write errors", "expr": "rate(netpulse_store_write_errors_total[$__rate_interval])" }
-      ]
+        { "refId": "A", "legendFormat": "batch writes/s", "expr": "rate(netpulse_store_batches_written_total[$__rate_interval])" },
+        { "refId": "B", "legendFormat": "dropped ({{reason}})/s", "expr": "rate(netpulse_observations_dropped_total[$__rate_interval])" },
+        { "refId": "C", "legendFormat": "store write errors/s", "expr": "rate(netpulse_store_write_errors_total[$__rate_interval])" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "ops", "min": 0, "softMax": 1 },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": "dropped.*|store write errors.*" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "batch writes/s" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 33,
@@ -306,23 +398,188 @@
       "targets": [
         { "refId": "A", "legendFormat": "scrape up", "expr": "up{job=\"netpulse\"}" },
         { "refId": "B", "legendFormat": "{{version}} ({{commit}})", "expr": "netpulse_build_info" }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "Down", "color": "red" },
+                "1": { "text": "Healthy", "color": "green" }
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": 40,
       "type": "row",
-      "title": "5. Timeline & Diagnosis Summaries (Optional API Integration)",
+      "title": "5. Timeline & AI-Assisted Diagnosis Summaries",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 31 },
       "collapsed": false
     },
     {
       "id": 41,
-      "type": "text",
-      "title": "Events & Diagnoses API Integration",
-      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 32 },
+      "type": "table",
+      "title": "AI & Deterministic Diagnosis Summaries",
+      "description": "Live diagnoses from GET http://127.0.0.1:8080/api/v1/diagnoses (auto-refreshed via NetPulse API).",
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "netpulse-api" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "http://127.0.0.1:8080/api/v1/diagnoses?limit=15",
+          "url_options": { "method": "GET", "data": "" },
+          "root_selector": "diagnoses",
+          "columns": [
+            { "selector": "created_at", "text": "Time", "type": "timestamp" },
+            { "selector": "status", "text": "Status", "type": "string" },
+            { "selector": "likely_cause", "text": "Likely Cause", "type": "string" },
+            { "selector": "confidence", "text": "Confidence", "type": "number" },
+            { "selector": "generated_by", "text": "Source", "type": "string" },
+            { "selector": "model.model", "text": "Model", "type": "string" },
+            { "selector": "summary", "text": "Summary", "type": "string" },
+            { "selector": "highlights", "text": "Highlights", "type": "string" },
+            { "selector": "suggestions", "text": "Suggestions", "type": "string" }
+          ]
+        }
+      ],
       "options": {
-        "mode": "markdown",
-        "content": "Prometheus is not a log or event store. To display adapter/VPN/network transitions and diagnosis summaries on this dashboard, configure a Grafana JSON/Infinity data source or annotation hook targeting the local NetPulse loopback API:\n\n- **Timeline events:** `GET http://127.0.0.1:8080/api/v1/events?window=1h`\n- **Diagnosis history:** `GET http://127.0.0.1:8080/api/v1/diagnoses?limit=20`\n- **Deterministic summary:** `GET http://127.0.0.1:8080/api/v1/summary?window=1h`"
+        "showHeader": true,
+        "cellHeight": "md",
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto", "wrapText": true },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Time" },
+            "properties": [{ "id": "custom.width", "value": 165 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 100 },
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "healthy": { "color": "green", "text": "healthy" },
+                      "degraded": { "color": "yellow", "text": "degraded" },
+                      "unstable": { "color": "red", "text": "unstable" },
+                      "unknown": { "color": "blue", "text": "unknown" }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Likely Cause" },
+            "properties": [{ "id": "custom.width", "value": 170 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Confidence" },
+            "properties": [
+              { "id": "custom.width", "value": 95 },
+              { "id": "unit", "value": "percentunit" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Source" },
+            "properties": [{ "id": "custom.width", "value": 110 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Model" },
+            "properties": [{ "id": "custom.width", "value": 115 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Summary" },
+            "properties": [{ "id": "custom.width", "value": 340 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 42,
+      "type": "table",
+      "title": "Adapter, Wi-Fi & VPN State-Change Timeline",
+      "description": "Live state-change and diagnosis events from GET http://127.0.0.1:8080/api/v1/events?window=24h.",
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "netpulse-api" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 42 },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "http://127.0.0.1:8080/api/v1/events?window=24h&limit=50",
+          "url_options": { "method": "GET", "data": "" },
+          "root_selector": "events",
+          "columns": [
+            { "selector": "occurred_at", "text": "Time", "type": "timestamp" },
+            { "selector": "type", "text": "Event Type", "type": "string" },
+            { "selector": "severity", "text": "Severity", "type": "string" },
+            { "selector": "subject_id", "text": "Subject", "type": "string" },
+            { "selector": "details", "text": "Details", "type": "string" }
+          ]
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": { "type": "auto", "wrapText": true },
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Time" },
+            "properties": [{ "id": "custom.width", "value": 175 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Severity" },
+            "properties": [
+              { "id": "custom.width", "value": 100 },
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "info": { "color": "blue", "text": "info" },
+                      "warning": { "color": "yellow", "text": "warning" },
+                      "critical": { "color": "red", "text": "critical" }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     }
   ]

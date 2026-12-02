@@ -170,7 +170,7 @@ func NewApp(ctx context.Context, cfg config.Config, build BuildInfo, consoleOutp
 			Interval:    cfg.Probes.Throughput.Interval.Std(),
 			Timeout:     cfg.Probes.Throughput.Timeout.Std(),
 			JitterRatio: cfg.Probes.Throughput.StartJitterRatio,
-			RunOnStart:  false,
+			RunOnStart:  true,
 		})
 	}
 
@@ -412,10 +412,67 @@ func (a *App) runMaintenance(ctx context.Context) {
 	rollup15mTicker := time.NewTicker(rollup15MinInterval)
 	defer rollup15mTicker.Stop()
 
+	var (
+		autoInitTimer *time.Timer
+		autoInitCh    <-chan time.Time
+		autoTicker    *time.Ticker
+		autoTickCh    <-chan time.Time
+	)
+	if autoInt := a.cfg.Analysis.AutoInterval.Std(); autoInt > 0 {
+		autoInitTimer = time.NewTimer(config.DefaultAutoAnalysisStartupWait)
+		autoInitCh = autoInitTimer.C
+		defer autoInitTimer.Stop()
+
+		autoTicker = time.NewTicker(autoInt)
+		autoTickCh = autoTicker.C
+		defer autoTicker.Stop()
+	}
+
+	runAutoAnalysis := func() {
+		win := a.cfg.Analysis.DefaultWindow.Std()
+		mode := a.cfg.Analysis.Mode
+		anCtx, cancel := context.WithTimeout(ctx, a.cfg.Server.RequestTimeout.Std())
+		defer cancel()
+		rep, err := a.analyzer.Analyze(anCtx, win, mode)
+		if err != nil {
+			if ctx.Err() == nil {
+				a.logger.Warn("periodic analysis failed", "error", err.Error())
+			}
+			return
+		}
+		a.aggregator.Submit(domain.Observation{
+			Kind:      domain.ObservationEvent,
+			ProbeName: "analyzer",
+			Priority:  true,
+			Event: &domain.Event{
+				OccurredAt: rep.CreatedAt,
+				Type:       domain.EventDiagnosisCreated,
+				Severity:   diagnosisSeverity(rep.Status),
+				SubjectID:  string(rep.LikelyCause),
+				Details: map[string]string{
+					"status":       string(rep.Status),
+					"generated_by": string(rep.GeneratedBy),
+					"diagnosis_id": rep.ID,
+				},
+			},
+		})
+		a.logger.Info("periodic analysis completed",
+			"diagnosis_id", rep.ID,
+			"status", string(rep.Status),
+			"likely_cause", string(rep.LikelyCause),
+			"generated_by", string(rep.GeneratedBy),
+		)
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-autoInitCh:
+			autoInitCh = nil
+			runAutoAnalysis()
+		case <-autoTickCh:
+			runAutoAnalysis()
 		case now := <-rollup1mTicker.C:
 			utc := now.UTC()
 			if _, err := a.store.ComputeRollups(ctx, utc.Add(-2*time.Minute), utc, store.Rollup1MinSeconds); err != nil && ctx.Err() == nil {
@@ -434,6 +491,17 @@ func (a *App) runMaintenance(ctx context.Context) {
 				a.logger.Info("retention cleanup completed", "deleted_rows", deleted)
 			}
 		}
+	}
+}
+
+func diagnosisSeverity(s domain.Status) domain.Severity {
+	switch s {
+	case domain.StatusUnstable:
+		return domain.SeverityCritical
+	case domain.StatusDegraded:
+		return domain.SeverityWarning
+	default:
+		return domain.SeverityInfo
 	}
 }
 
