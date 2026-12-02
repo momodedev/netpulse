@@ -42,6 +42,9 @@ netpulse.exe version
 - Grafana datasource provisioning: `deployments/grafana/provisioning/datasources/prometheus.yml`
 - Grafana dashboard provisioning: `deployments/grafana/provisioning/dashboards/netpulse.yml`
 - Provisioned dashboard JSON (UID `netpulse-win-overview`): `deployments/grafana/dashboards/netpulse.json`
+- Local Windows observability scripts (using `%LOCALAPPDATA%\NetPulse\observability`):
+  - Start NetPulse + Prometheus (`127.0.0.1:9090`) + Grafana (`127.0.0.1:3000`): `.\deployments\windows\start-observability.ps1`
+  - Stop all locally started observability processes: `.\deployments\windows\stop-observability.ps1`
 
 ## Windows Enterprise Installation & Upgrade
 
